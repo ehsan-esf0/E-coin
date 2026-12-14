@@ -1,25 +1,46 @@
 
-from block import Block
+import time
+
+from block import (
+    Block,
+    BlockHeader,
+    calculate_merkle_root
+)
+
+from config import (
+    BLOCK_VERSION,
+    ZERO_HASH,
+    INITIAL_BITS,
+    GENESIS_TIMESTAMP,
+    GENESIS_MESSAGE
+)
 
 
 class Blockchain:
 
     def __init__(self):
 
-        self.chain = []
-
-        self.create_genesis_block()
+        self.chain = [
+            self.create_genesis_block()
+        ]
 
 
     def create_genesis_block(self):
 
-        genesis = Block(
-            0,
-            "00" * 32,
-            "Genesis Block"
+        transactions = [GENESIS_MESSAGE]
+
+        header = BlockHeader(
+            version=BLOCK_VERSION,
+            previous_hash=ZERO_HASH,
+            merkle_root=calculate_merkle_root(
+                transactions
+            ),
+            timestamp=GENESIS_TIMESTAMP,
+            bits=INITIAL_BITS,
+            nonce=0
         )
 
-        self.chain.append(genesis)
+        return Block(header, transactions)
 
 
     def get_latest_block(self):
@@ -27,75 +48,77 @@ class Blockchain:
         return self.chain[-1]
 
 
-    def add_block(self, data):
+    def add_block(self, transactions):
+
+        transactions = list(transactions)
 
         previous_block = self.get_latest_block()
 
-        new_block = Block(
-            previous_block.index + 1,
-            previous_block.hash,
-            data
+        header = BlockHeader(
+            version=BLOCK_VERSION,
+            previous_hash=previous_block.hash,
+            merkle_root=calculate_merkle_root(
+                transactions
+            ),
+            timestamp=int(time.time()),
+            bits=INITIAL_BITS,
+            nonce=0
         )
 
-        self.chain.append(new_block)
+        block = Block(header, transactions)
 
-        return new_block
+        self.chain.append(block)
+
+        return block
 
 
     def is_valid(self):
 
-        if len(self.chain) == 0:
-            return False
-
-        expected_genesis = Block(
-            0,
-            "00" * 32,
-            "Genesis Block"
-        )
-
         try:
 
-            genesis = self.chain[0]
-
-            if genesis.index != expected_genesis.index:
+            if not self.chain:
                 return False
 
-            if genesis.previous_hash != expected_genesis.previous_hash:
+            expected_genesis = self.create_genesis_block()
+
+            if self.chain[0].hash != expected_genesis.hash:
                 return False
 
-            if genesis.data != expected_genesis.data:
-                return False
+            for i, block in enumerate(self.chain):
 
-            if genesis.hash != expected_genesis.hash:
-                return False
-
-            for i in range(len(self.chain)):
-
-                current_block = self.chain[i]
-
-                if current_block.index != i:
+                if not block.is_valid():
                     return False
 
-                if current_block.hash != current_block.calculate_hash():
+                if block.header.version != BLOCK_VERSION:
+                    return False
+
+                if block.header.bits != INITIAL_BITS:
                     return False
 
                 if i > 0:
 
                     previous_block = self.chain[i - 1]
 
-                    if current_block.previous_hash != previous_block.hash:
+                    if block.header.previous_hash != previous_block.hash:
                         return False
 
-        except (ValueError, TypeError, OverflowError, AttributeError):
+            return True
+
+        except (
+            ValueError,
+            TypeError,
+            OverflowError,
+            AttributeError
+        ):
 
             return False
-
-        return True
 
 
     def display(self):
 
-        for block in self.chain:
+        for height, block in enumerate(self.chain):
+
+            print("Height:", height)
 
             block.display()
 
@@ -104,12 +127,21 @@ class Blockchain:
 
 if __name__ == "__main__":
 
-    blockchain = Blockchain()
+    chain = Blockchain()
 
-    blockchain.add_block("Ehsan sends 5 coins to Ali")
+    chain.add_block([
+        "Ehsan sends 5 EC to Ali",
+        "Ali sends 2 EC to Reza"
+    ])
 
-    blockchain.add_block("Ali sends 2 coins to Reza")
+    chain.add_block([
+        "Second block"
+    ])
 
-    blockchain.display()
+    chain.display()
 
-    print("Blockchain valid:", blockchain.is_valid())
+    print("Valid:", chain.is_valid())
+
+    chain.chain[1].transactions[0] = "Modified transaction"
+
+    print("After modification:", chain.is_valid())
