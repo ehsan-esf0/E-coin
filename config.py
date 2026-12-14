@@ -1,3 +1,4 @@
+
 # Currency information
 COIN_NAME = "E-Coin"
 COIN_SYMBOL = "EC"
@@ -19,6 +20,13 @@ INITIAL_REWARD = 50 * COIN
 HALVING_INTERVAL = 1000
 COINBASE_MATURITY = 5
 
-# Genesis configuration
+# Genesis block configuration
 GENESIS_TIMESTAMP = 1797206400
 GENESIS_MESSAGE = "E-Coin: The beginning of our network"
+
+GENESIS_NONCE = 37557
+
+GENESIS_HASH = (
+    "0000f3747f9423af96cfc0964df47b1ff"
+    "dd706dcf1c9a8e10f31bcefe67ac149"
+)
