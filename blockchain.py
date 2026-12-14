@@ -1,5 +1,6 @@
 
 import time
+from copy import deepcopy
 
 from block import (
     Block,
@@ -12,7 +13,9 @@ from config import (
     ZERO_HASH,
     INITIAL_BITS,
     GENESIS_TIMESTAMP,
-    GENESIS_MESSAGE
+    GENESIS_MESSAGE,
+    GENESIS_NONCE,
+    GENESIS_HASH
 )
 
 
@@ -37,10 +40,18 @@ class Blockchain:
             ),
             timestamp=GENESIS_TIMESTAMP,
             bits=INITIAL_BITS,
-            nonce=0
+            nonce=GENESIS_NONCE
         )
 
-        return Block(header, transactions)
+        genesis = Block(header, transactions)
+
+        if genesis.hash != GENESIS_HASH:
+            raise ValueError("Incorrect genesis hash")
+
+        if not genesis.is_valid():
+            raise ValueError("Invalid genesis block")
+
+        return genesis
 
 
     def get_latest_block(self):
@@ -48,7 +59,7 @@ class Blockchain:
         return self.chain[-1]
 
 
-    def add_block(self, transactions):
+    def create_candidate_block(self, transactions):
 
         transactions = list(transactions)
 
@@ -60,16 +71,45 @@ class Blockchain:
             merkle_root=calculate_merkle_root(
                 transactions
             ),
-            timestamp=int(time.time()),
+            timestamp=max(
+                int(time.time()),
+                previous_block.header.timestamp + 1
+            ),
             bits=INITIAL_BITS,
             nonce=0
         )
 
-        block = Block(header, transactions)
+        return Block(header, transactions)
 
-        self.chain.append(block)
 
-        return block
+    def add_block(self, block):
+
+        try:
+
+            if block.header.previous_hash != self.get_latest_block().hash:
+                return False
+
+            if block.header.version != BLOCK_VERSION:
+                return False
+
+            if block.header.bits != INITIAL_BITS:
+                return False
+
+            if not block.is_valid():
+                return False
+
+            self.chain.append(deepcopy(block))
+
+            return True
+
+        except (
+            ValueError,
+            TypeError,
+            OverflowError,
+            AttributeError
+        ):
+
+            return False
 
 
     def is_valid(self):
@@ -79,9 +119,10 @@ class Blockchain:
             if not self.chain:
                 return False
 
-            expected_genesis = self.create_genesis_block()
+            if self.chain[0].hash != GENESIS_HASH:
+                return False
 
-            if self.chain[0].hash != expected_genesis.hash:
+            if self.chain[0].transactions != [GENESIS_MESSAGE]:
                 return False
 
             for i, block in enumerate(self.chain):
@@ -123,25 +164,3 @@ class Blockchain:
             block.display()
 
             print("-" * 60)
-
-
-if __name__ == "__main__":
-
-    chain = Blockchain()
-
-    chain.add_block([
-        "Ehsan sends 5 EC to Ali",
-        "Ali sends 2 EC to Reza"
-    ])
-
-    chain.add_block([
-        "Second block"
-    ])
-
-    chain.display()
-
-    print("Valid:", chain.is_valid())
-
-    chain.chain[1].transactions[0] = "Modified transaction"
-
-    print("After modification:", chain.is_valid())

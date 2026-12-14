@@ -2,6 +2,7 @@
 import hashlib
 
 from config import HEADER_SIZE
+from difficulty import check_proof_of_work
 
 
 def double_sha256(data):
@@ -87,9 +88,9 @@ class BlockHeader:
 
     def calculate_hash(self):
 
-        raw_header = self.serialize()
-
-        return double_sha256(raw_header)[::-1].hex()
+        return double_sha256(
+            self.serialize()
+        )[::-1].hex()
 
 
 class Block:
@@ -120,14 +121,28 @@ class Block:
         if self.hash != self.calculate_hash():
             return False
 
+        if not check_proof_of_work(
+            self.hash,
+            self.header.bits
+        ):
+            return False
+
         return True
 
 
     def display(self):
 
+        print("Version:", self.header.version)
+
         print("Previous hash:", self.header.previous_hash)
 
         print("Merkle root:", self.header.merkle_root)
+
+        print("Timestamp:", self.header.timestamp)
+
+        print("Bits:", hex(self.header.bits))
+
+        print("Nonce:", self.header.nonce)
 
         print("Hash:", self.hash)
 
