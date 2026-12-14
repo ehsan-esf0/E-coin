@@ -1,65 +1,136 @@
 
 import hashlib
 
+from config import HEADER_SIZE
+
 
 def double_sha256(data):
 
     first_hash = hashlib.sha256(data).digest()
 
-    second_hash = hashlib.sha256(first_hash).digest()
+    return hashlib.sha256(first_hash).digest()
 
-    return second_hash
+
+def calculate_merkle_root(transactions):
+
+    if not transactions:
+        raise ValueError("Block must contain data")
+
+    hashes = [
+        double_sha256(tx.encode())
+        for tx in transactions
+    ]
+
+    while len(hashes) > 1:
+
+        if len(hashes) % 2 != 0:
+            hashes.append(hashes[-1])
+
+        new_level = []
+
+        for i in range(0, len(hashes), 2):
+
+            combined = hashes[i] + hashes[i + 1]
+
+            new_level.append(
+                double_sha256(combined)
+            )
+
+        hashes = new_level
+
+    return hashes[0][::-1].hex()
+
+
+class BlockHeader:
+
+    def __init__(
+        self,
+        version,
+        previous_hash,
+        merkle_root,
+        timestamp,
+        bits,
+        nonce=0
+    ):
+
+        self.version = version
+        self.previous_hash = previous_hash
+        self.merkle_root = merkle_root
+        self.timestamp = timestamp
+        self.bits = bits
+        self.nonce = nonce
+
+
+    def serialize(self):
+
+        previous = bytes.fromhex(self.previous_hash)
+
+        root = bytes.fromhex(self.merkle_root)
+
+        if len(previous) != 32 or len(root) != 32:
+            raise ValueError("Invalid hash size")
+
+        raw = (
+            self.version.to_bytes(4, "little")
+            + previous[::-1]
+            + root[::-1]
+            + self.timestamp.to_bytes(4, "little")
+            + self.bits.to_bytes(4, "little")
+            + self.nonce.to_bytes(4, "little")
+        )
+
+        if len(raw) != HEADER_SIZE:
+            raise ValueError("Invalid header size")
+
+        return raw
+
+
+    def calculate_hash(self):
+
+        raw_header = self.serialize()
+
+        return double_sha256(raw_header)[::-1].hex()
 
 
 class Block:
 
-    def __init__(self, index, previous_hash, data):
+    def __init__(self, header, transactions):
 
-        self.index = index
-        self.previous_hash = previous_hash
-        self.data = data
+        self.header = header
 
-        self.hash = self.calculate_hash()
+        self.transactions = list(transactions)
 
-    def serialize(self):
+        self.hash = header.calculate_hash()
 
-        index_bytes = self.index.to_bytes(4, "big")
-
-        previous_bytes = bytes.fromhex(self.previous_hash)
-
-        data_bytes = self.data.encode()
-
-        if len(previous_bytes) != 32:
-            raise ValueError("Invalid previous hash")
-
-        if len(data_bytes) > 32:
-            raise ValueError("Data is too large")
-
-        data_bytes = data_bytes.ljust(32, b"\x00")
-
-        return index_bytes + previous_bytes + data_bytes
 
     def calculate_hash(self):
 
-        raw_block = self.serialize()
+        return self.header.calculate_hash()
 
-        return double_sha256(raw_block).hex()
+
+    def is_valid(self):
+
+        expected_root = calculate_merkle_root(
+            self.transactions
+        )
+
+        if self.header.merkle_root != expected_root:
+            return False
+
+        if self.hash != self.calculate_hash():
+            return False
+
+        return True
+
 
     def display(self):
 
-        print("Index:", self.index)
-        print("Previous hash:", self.previous_hash)
-        print("Data:", self.data)
+        print("Previous hash:", self.header.previous_hash)
+
+        print("Merkle root:", self.header.merkle_root)
+
         print("Hash:", self.hash)
-        print("Block size:", len(self.serialize()), "bytes")
 
+        print("Transactions:", self.transactions)
 
-if __name__ == "__main__":
-
-    genesis = Block(
-        0,
-        "00" * 32,
-        "Genesis Block"
-    )
-
-    genesis.display()
+        print("Header size:", len(self.header.serialize()))
