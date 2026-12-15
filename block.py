@@ -3,6 +3,7 @@ import hashlib
 
 from config import HEADER_SIZE
 from difficulty import check_proof_of_work
+from transaction import CoinbaseTransaction
 
 
 def double_sha256(data):
@@ -12,19 +13,33 @@ def double_sha256(data):
     return hashlib.sha256(first_hash).digest()
 
 
+def serialize_transaction(tx):
+
+    if isinstance(tx, str):
+
+        return tx.encode("utf-8")
+
+    if isinstance(tx, CoinbaseTransaction):
+
+        return tx.serialize()
+
+    raise ValueError("Unsupported transaction type")
+
+
 def calculate_merkle_root(transactions):
 
     if not transactions:
-        raise ValueError("Block must contain data")
+        raise ValueError("Block must contain transactions")
 
     hashes = [
-        double_sha256(tx.encode())
+        double_sha256(serialize_transaction(tx))
         for tx in transactions
     ]
 
     while len(hashes) > 1:
 
         if len(hashes) % 2 != 0:
+
             hashes.append(hashes[-1])
 
         new_level = []
@@ -69,6 +84,7 @@ class BlockHeader:
         root = bytes.fromhex(self.merkle_root)
 
         if len(previous) != 32 or len(root) != 32:
+
             raise ValueError("Invalid hash size")
 
         raw = (
@@ -81,6 +97,7 @@ class BlockHeader:
         )
 
         if len(raw) != HEADER_SIZE:
+
             raise ValueError("Invalid header size")
 
         return raw
@@ -116,15 +133,18 @@ class Block:
         )
 
         if self.header.merkle_root != expected_root:
+
             return False
 
         if self.hash != self.calculate_hash():
+
             return False
 
         if not check_proof_of_work(
             self.hash,
             self.header.bits
         ):
+
             return False
 
         return True

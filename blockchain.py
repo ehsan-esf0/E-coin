@@ -8,6 +8,13 @@ from block import (
     calculate_merkle_root
 )
 
+from transaction import CoinbaseTransaction
+
+from monetary import (
+    get_block_subsidy,
+    format_amount
+)
+
 from config import (
     BLOCK_VERSION,
     ZERO_HASH,
@@ -15,7 +22,8 @@ from config import (
     GENESIS_TIMESTAMP,
     GENESIS_MESSAGE,
     GENESIS_NONCE,
-    GENESIS_HASH
+    GENESIS_HASH,
+    COINBASE_MATURITY
 )
 
 
@@ -59,21 +67,31 @@ class Blockchain:
         return self.chain[-1]
 
 
-    def create_candidate_block(self, transactions):
+    def create_candidate_block(self, miner):
 
-        transactions = list(transactions)
+        height = len(self.chain)
 
-        previous_block = self.get_latest_block()
+        reward = get_block_subsidy(height)
+
+        coinbase = CoinbaseTransaction(
+            height,
+            miner,
+            reward
+        )
+
+        transactions = [coinbase]
+
+        previous = self.get_latest_block()
 
         header = BlockHeader(
             version=BLOCK_VERSION,
-            previous_hash=previous_block.hash,
+            previous_hash=previous.hash,
             merkle_root=calculate_merkle_root(
                 transactions
             ),
             timestamp=max(
                 int(time.time()),
-                previous_block.header.timestamp + 1
+                previous.header.timestamp + 1
             ),
             bits=INITIAL_BITS,
             nonce=0
@@ -82,17 +100,51 @@ class Blockchain:
         return Block(header, transactions)
 
 
+    def validate_coinbase(self, block, height):
+
+        if len(block.transactions) != 1:
+            return False
+
+        tx = block.transactions[0]
+
+        if type(tx) is not CoinbaseTransaction:
+            return False
+
+        if tx.height != height:
+            return False
+
+        if type(tx.amount) is not int:
+            return False
+
+        if tx.amount < 0:
+            return False
+
+        if tx.amount > get_block_subsidy(height):
+            return False
+
+        tx.serialize()
+
+        return True
+
+
     def add_block(self, block):
 
         try:
 
-            if block.header.previous_hash != self.get_latest_block().hash:
+            height = len(self.chain)
+
+            previous = self.get_latest_block()
+
+            if block.header.previous_hash != previous.hash:
                 return False
 
             if block.header.version != BLOCK_VERSION:
                 return False
 
             if block.header.bits != INITIAL_BITS:
+                return False
+
+            if not self.validate_coinbase(block, height):
                 return False
 
             if not block.is_valid():
@@ -112,6 +164,52 @@ class Blockchain:
             return False
 
 
+    def get_balance(self, recipient):
+
+        balance = 0
+
+        for block in self.chain[1:]:
+
+            tx = block.transactions[0]
+
+            if tx.recipient == recipient:
+
+                balance += tx.amount
+
+        return balance
+
+
+    def get_mature_balance(self, recipient):
+
+        balance = 0
+
+        next_height = len(self.chain)
+
+        for block in self.chain[1:]:
+
+            tx = block.transactions[0]
+
+            if tx.recipient != recipient:
+                continue
+
+            if next_height - tx.height >= COINBASE_MATURITY:
+
+                balance += tx.amount
+
+        return balance
+
+
+    def get_total_supply(self):
+
+        supply = 0
+
+        for block in self.chain[1:]:
+
+            supply += block.transactions[0].amount
+
+        return supply
+
+
     def is_valid(self):
 
         try:
@@ -125,7 +223,7 @@ class Blockchain:
             if self.chain[0].transactions != [GENESIS_MESSAGE]:
                 return False
 
-            for i, block in enumerate(self.chain):
+            for height, block in enumerate(self.chain):
 
                 if not block.is_valid():
                     return False
@@ -136,11 +234,14 @@ class Blockchain:
                 if block.header.bits != INITIAL_BITS:
                     return False
 
-                if i > 0:
+                if height > 0:
 
-                    previous_block = self.chain[i - 1]
+                    previous = self.chain[height - 1]
 
-                    if block.header.previous_hash != previous_block.hash:
+                    if block.header.previous_hash != previous.hash:
+                        return False
+
+                    if not self.validate_coinbase(block, height):
                         return False
 
             return True
@@ -164,3 +265,20 @@ class Blockchain:
             block.display()
 
             print("-" * 60)
+
+
+    def display_balance(self, recipient):
+
+        balance = self.get_balance(recipient)
+
+        mature = self.get_mature_balance(recipient)
+
+        immature = balance - mature
+
+        print("Owner:", recipient)
+
+        print("Balance:", format_amount(balance), "EC")
+
+        print("Mature:", format_amount(mature), "EC")
+
+        print("Immature:", format_amount(immature), "EC")

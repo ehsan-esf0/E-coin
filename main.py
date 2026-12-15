@@ -1,30 +1,36 @@
 
 from blockchain import Blockchain
 from miner import mine
+from monetary import format_amount
 
 
 chain = Blockchain()
 
-print("E-Coin network started!")
+print("E-Coin network started")
 
-print("Genesis hash:", chain.get_latest_block().hash)
+miners = [
+    "Ali",
+    "Reza",
+    "Ali",
+    "Sara",
+    "Ali",
+    "Ehsan"
+]
 
-print("Blockchain valid:", chain.is_valid())
 
+for miner_name in miners:
 
-for i in range(1, 4):
+    print("\nMiner:", miner_name)
 
-    print("\nMining block", i)
-
-    candidate = chain.create_candidate_block([
-        f"E-Coin block number {i}"
-    ])
+    candidate = chain.create_candidate_block(
+        miner_name
+    )
 
     nonce = mine(candidate.header)
 
     if nonce is None:
 
-        print("Nonce range exhausted")
+        print("Mining failed")
 
         break
 
@@ -32,19 +38,36 @@ for i in range(1, 4):
 
     if chain.add_block(candidate):
 
-        print("Node: Block accepted")
+        print("Block accepted")
+
+        reward = candidate.transactions[0].amount
+
+        print(
+            "Reward:",
+            format_amount(reward),
+            "EC"
+        )
 
     else:
 
-        print("Node: Block rejected")
+        print("Block rejected")
 
         break
 
 
-print("\nComplete blockchain:\n")
+print("\n========== BALANCES ==========\n")
 
-chain.display()
+for name in ["Ehsan", "Ali", "Reza", "Sara"]:
 
-print("Total blocks:", len(chain.chain))
+    chain.display_balance(name)
+
+    print("-" * 40)
+
+
+print(
+    "Total supply:",
+    format_amount(chain.get_total_supply()),
+    "EC"
+)
 
 print("Blockchain valid:", chain.is_valid())
