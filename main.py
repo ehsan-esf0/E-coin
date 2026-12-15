@@ -1,12 +1,32 @@
 
 from blockchain import Blockchain
+from wallet import Wallet
 from miner import mine
 from monetary import format_amount
 
 
 chain = Blockchain()
 
+wallets = {
+    "Ali": Wallet(),
+    "Reza": Wallet(),
+    "Sara": Wallet(),
+    "Ehsan": Wallet()
+}
+
+
 print("E-Coin network started")
+
+print("\n========== WALLETS ==========\n")
+
+for name, wallet in wallets.items():
+
+    print("Name:", name)
+
+    wallet.display()
+
+    print("-" * 50)
+
 
 miners = [
     "Ali",
@@ -18,12 +38,18 @@ miners = [
 ]
 
 
-for miner_name in miners:
+for name in miners:
 
-    print("\nMiner:", miner_name)
+    wallet = wallets[name]
+
+    address = wallet.get_address()
+
+    print("\nMiner:", name)
+
+    print("Reward address:", address)
 
     candidate = chain.create_candidate_block(
-        miner_name
+        address
     )
 
     nonce = mine(candidate.header)
@@ -57,11 +83,15 @@ for miner_name in miners:
 
 print("\n========== BALANCES ==========\n")
 
-for name in ["Ehsan", "Ali", "Reza", "Sara"]:
+for name, wallet in wallets.items():
 
-    chain.display_balance(name)
+    address = wallet.get_address()
 
-    print("-" * 40)
+    print("Name:", name)
+
+    chain.display_balance(address)
+
+    print("-" * 50)
 
 
 print(

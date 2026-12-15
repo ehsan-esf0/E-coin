@@ -1,6 +1,8 @@
 
 import hashlib
 
+from wallet import is_valid_address
+
 
 class CoinbaseTransaction:
 
@@ -25,10 +27,10 @@ class CoinbaseTransaction:
         if not 0 <= self.amount <= 0xFFFFFFFFFFFFFFFF:
             raise ValueError("Invalid amount")
 
-        recipient_bytes = self.recipient.encode("utf-8")
+        if not is_valid_address(self.recipient):
+            raise ValueError("Invalid E-Coin address")
 
-        if not 1 <= len(recipient_bytes) <= 255:
-            raise ValueError("Invalid recipient")
+        recipient_bytes = self.recipient.encode("utf-8")
 
         return (
             b"\x01"
@@ -61,14 +63,21 @@ class CoinbaseTransaction:
 
 if __name__ == "__main__":
 
+    from wallet import Wallet
+    from config import COIN
+
+    wallet = Wallet()
+
     tx = CoinbaseTransaction(
-        1,
-        "Ali",
-        5000000000
+        height=1,
+        recipient=wallet.get_address(),
+        amount=50 * COIN
     )
 
     print(tx)
 
-    print(tx.serialize().hex())
+    print("Serialized:", tx.serialize().hex())
 
-    print("Transaction ID:", tx.calculate_hash())
+    print("Size:", len(tx.serialize()))
+
+    print("TXID:", tx.calculate_hash())
