@@ -10,6 +10,8 @@ from block import (
 
 from transaction import CoinbaseTransaction
 
+from wallet import is_valid_address
+
 from monetary import (
     get_block_subsidy,
     format_amount
@@ -67,7 +69,10 @@ class Blockchain:
         return self.chain[-1]
 
 
-    def create_candidate_block(self, miner):
+    def create_candidate_block(self, miner_address):
+
+        if not is_valid_address(miner_address):
+            raise ValueError("Invalid miner address")
 
         height = len(self.chain)
 
@@ -75,7 +80,7 @@ class Blockchain:
 
         coinbase = CoinbaseTransaction(
             height,
-            miner,
+            miner_address,
             reward
         )
 
@@ -120,6 +125,9 @@ class Blockchain:
             return False
 
         if tx.amount > get_block_subsidy(height):
+            return False
+
+        if not is_valid_address(tx.recipient):
             return False
 
         tx.serialize()
