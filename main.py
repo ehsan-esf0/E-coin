@@ -15,19 +15,6 @@ wallets = {
 }
 
 
-print("E-Coin network started")
-
-print("\n========== WALLETS ==========\n")
-
-for name, wallet in wallets.items():
-
-    print("Name:", name)
-
-    wallet.display()
-
-    print("-" * 50)
-
-
 miners = [
     "Ali",
     "Reza",
@@ -38,15 +25,14 @@ miners = [
 ]
 
 
+print("E-Coin network started")
+
+
 for name in miners:
 
-    wallet = wallets[name]
-
-    address = wallet.get_address()
+    address = wallets[name].get_address()
 
     print("\nMiner:", name)
-
-    print("Reward address:", address)
 
     candidate = chain.create_candidate_block(
         address
@@ -66,11 +52,11 @@ for name in miners:
 
         print("Block accepted")
 
-        reward = candidate.transactions[0].amount
-
         print(
             "Reward:",
-            format_amount(reward),
+            format_amount(
+                candidate.transactions[0].amount
+            ),
             "EC"
         )
 
@@ -85,18 +71,33 @@ print("\n========== BALANCES ==========\n")
 
 for name, wallet in wallets.items():
 
-    address = wallet.get_address()
-
     print("Name:", name)
 
-    chain.display_balance(address)
+    chain.display_balance(
+        wallet.get_address()
+    )
 
     print("-" * 50)
 
 
+chain.display_utxos()
+
+
+print("\n========== NETWORK ==========\n")
+
+print("Block height:", len(chain.chain) - 1)
+
 print(
     "Total supply:",
     format_amount(chain.get_total_supply()),
+    "EC"
+)
+
+print(
+    "UTXO value:",
+    format_amount(
+        chain.utxo_set.get_total_value()
+    ),
     "EC"
 )
 

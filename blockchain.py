@@ -12,6 +12,8 @@ from transaction import CoinbaseTransaction
 
 from wallet import is_valid_address
 
+from utxo import UTXO, UTXOSet
+
 from monetary import (
     get_block_subsidy,
     format_amount
@@ -24,8 +26,7 @@ from config import (
     GENESIS_TIMESTAMP,
     GENESIS_MESSAGE,
     GENESIS_NONCE,
-    GENESIS_HASH,
-    COINBASE_MATURITY
+    GENESIS_HASH
 )
 
 
@@ -36,6 +37,8 @@ class Blockchain:
         self.chain = [
             self.create_genesis_block()
         ]
+
+        self.utxo_set = UTXOSet()
 
 
     def create_genesis_block(self):
@@ -115,6 +118,9 @@ class Blockchain:
         if type(tx) is not CoinbaseTransaction:
             return False
 
+        if type(tx.height) is not int:
+            return False
+
         if tx.height != height:
             return False
 
@@ -133,6 +139,27 @@ class Blockchain:
         tx.serialize()
 
         return True
+
+
+    def register_coinbase(
+        self,
+        block,
+        height,
+        utxo_set
+    ):
+
+        tx = block.transactions[0]
+
+        utxo = UTXO(
+            txid=tx.calculate_hash(),
+            index=0,
+            amount=tx.amount,
+            recipient=tx.recipient,
+            height=height,
+            coinbase=True
+        )
+
+        utxo_set.add(utxo)
 
 
     def add_block(self, block):
@@ -158,7 +185,17 @@ class Blockchain:
             if not block.is_valid():
                 return False
 
+            updated_utxos = deepcopy(self.utxo_set)
+
+            self.register_coinbase(
+                block,
+                height,
+                updated_utxos
+            )
+
             self.chain.append(deepcopy(block))
+
+            self.utxo_set = updated_utxos
 
             return True
 
@@ -174,37 +211,24 @@ class Blockchain:
 
     def get_balance(self, recipient):
 
-        balance = 0
-
-        for block in self.chain[1:]:
-
-            tx = block.transactions[0]
-
-            if tx.recipient == recipient:
-
-                balance += tx.amount
-
-        return balance
+        return self.utxo_set.get_balance(
+            recipient
+        )
 
 
     def get_mature_balance(self, recipient):
 
-        balance = 0
+        return self.utxo_set.get_mature_balance(
+            recipient,
+            len(self.chain)
+        )
 
-        next_height = len(self.chain)
 
-        for block in self.chain[1:]:
+    def get_utxos(self, recipient):
 
-            tx = block.transactions[0]
-
-            if tx.recipient != recipient:
-                continue
-
-            if next_height - tx.height >= COINBASE_MATURITY:
-
-                balance += tx.amount
-
-        return balance
+        return self.utxo_set.get_utxos(
+            recipient
+        )
 
 
     def get_total_supply(self):
@@ -218,7 +242,25 @@ class Blockchain:
         return supply
 
 
-    def is_valid(self):
+    def build_utxo_set(self):
+
+        database = UTXOSet()
+
+        for height, block in enumerate(self.chain):
+
+            if height == 0:
+                continue
+
+            self.register_coinbase(
+                block,
+                height,
+                database
+            )
+
+        return database
+
+
+    def validate_chain(self):
 
         try:
 
@@ -264,6 +306,39 @@ class Blockchain:
             return False
 
 
+    def is_valid(self):
+
+        try:
+
+            if not self.validate_chain():
+                return False
+
+            expected = self.build_utxo_set()
+
+            if expected.snapshot() != self.utxo_set.snapshot():
+                return False
+
+            return True
+
+        except (
+            ValueError,
+            TypeError,
+            OverflowError,
+            AttributeError
+        ):
+
+            return False
+
+
+    def rebuild_utxo_set(self):
+
+        if not self.validate_chain():
+
+            raise ValueError("Invalid blockchain")
+
+        self.utxo_set = self.build_utxo_set()
+
+
     def display(self):
 
         for height, block in enumerate(self.chain):
@@ -290,3 +365,8 @@ class Blockchain:
         print("Mature:", format_amount(mature), "EC")
 
         print("Immature:", format_amount(immature), "EC")
+
+
+    def display_utxos(self):
+
+        self.utxo_set.display()
