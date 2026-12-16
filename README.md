@@ -40,3 +40,12 @@ and retries connection errors after three seconds. A lost submission response
 may mean the block was accepted; the accepted-block counter counts only acknowledged
 solutions. Hash rate includes polling time. Single-core reference implementation;
 no FPGA or public-network security yet.
+
+## Part 19
+See [official protocol](docs/PROTOCOL.md), `sdk/protocol.py` and `python -m unittest tests.test_uart_protocol -v`.
+
+## Part 20: Student SDK
+Run `python -m node.server` and create a wallet. Run `python -m sdk.host --emulate --address YOUR_ADDRESS --blocks 1`. For a physical board install pyserial and replace `--emulate` with `--port /dev/ttyUSB0` (actual port varies). Run `python -m sdk.verify --emulate` or `python -m sdk.verify --port /dev/ttyUSB0` for basic deterministic checks. See docs/STUDENT_SDK.md and docs/PROTOCOL.md. No Verilog solution supplied.
+
+## Part 21
+See [competition administration and measurement policy](docs/COMPETITION.md).

@@ -4,3 +4,5 @@ wallets/
 *.db-*
 __pycache__/
 .venv/
+
+competition.db*
