@@ -1,5 +1,8 @@
 
 import hashlib
+import os
+import tempfile
+from pathlib import Path
 
 from cryptography.hazmat.primitives import (
     hashes,
@@ -116,6 +119,53 @@ class Wallet:
         )
 
         self._public_key = self._private_key.public_key()
+
+
+    @staticmethod
+    def _password_bytes(password):
+        if not isinstance(password, str) or not password:
+            raise ValueError("Password must be a nonempty string")
+        return password.encode("utf-8")
+
+    def save(self, path, password):
+        """Create an encrypted wallet file without overwriting an existing file."""
+        password = self._password_bytes(password)
+        data = self._private_key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.BestAvailableEncryption(password)
+        )
+        path = Path(path)
+        # Write privately, flush, then publish atomically without overwriting.
+        fd, temporary = tempfile.mkstemp(prefix=".wallet-", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.link(temporary, path)
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        finally:
+            os.unlink(temporary)
+
+    @classmethod
+    def load(cls, path, password):
+        """Restore an encrypted secp256k1 wallet; never generate a replacement."""
+        password = cls._password_bytes(password)
+        data = Path(path).read_bytes()
+        if not data.startswith(b"-----BEGIN ENCRYPTED PRIVATE KEY-----"):
+            raise ValueError("Expected an encrypted PKCS8 PEM wallet")
+        key = serialization.load_pem_private_key(data, password=password)
+        if not isinstance(key, ec.EllipticCurvePrivateKey) or not isinstance(key.curve, ec.SECP256K1):
+            raise ValueError("Expected a secp256k1 private key")
+        wallet = cls.__new__(cls)
+        wallet._private_key = key
+        wallet._public_key = key.public_key()
+        return wallet
 
 
     def get_public_key(self):
