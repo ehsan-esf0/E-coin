@@ -3,7 +3,8 @@ from copy import deepcopy
 
 from config import COINBASE_MATURITY
 from monetary import format_amount
-from wallet import is_valid_address
+from wallet import is_valid_address, verify_ownership
+from transaction import Transaction
 
 
 class UTXO:
@@ -229,3 +230,42 @@ class UTXOSet:
             format_amount(self.get_total_value()),
             "EC"
         )
+
+    def validate_transaction(self, tx, spending_height):
+        if type(tx) is not Transaction:
+            raise ValueError("Invalid transaction type")
+        tx.serialize()
+        seen = set()
+        total_input = 0
+        for i, tx_input in enumerate(tx.inputs):
+            outpoint = tx_input.get_outpoint()
+            if outpoint in seen:
+                raise ValueError("Duplicate input")
+            seen.add(outpoint)
+            utxo = self.get(*outpoint)
+            if utxo is None:
+                raise ValueError("Input does not exist")
+            if not utxo.is_mature(spending_height):
+                raise ValueError("Immature input")
+            if not verify_ownership(utxo.recipient, tx_input.public_key,
+                                    tx.signing_message(i), tx_input.signature):
+                raise ValueError("Invalid ownership or signature")
+            total_input += utxo.amount
+        total_output = sum(output.amount for output in tx.outputs)
+        if total_output > total_input:
+            raise ValueError("Outputs exceed inputs")
+        return total_input - total_output
+
+    def apply_transaction(self, tx, spending_height):
+        fee = self.validate_transaction(tx, spending_height)
+        txid = tx.calculate_hash()
+        updated = deepcopy(self)
+        for index in range(len(tx.outputs)):
+            if updated.exists(txid, index):
+                raise ValueError("Output already exists")
+        for tx_input in tx.inputs:
+            updated.spend(tx_input.txid, tx_input.index, spending_height)
+        for index, output in enumerate(tx.outputs):
+            updated.add(UTXO(txid, index, output.amount, output.recipient, spending_height))
+        self.utxos = updated.utxos
+        return fee

@@ -8,7 +8,7 @@ from block import (
     calculate_merkle_root
 )
 
-from transaction import CoinbaseTransaction
+from transaction import CoinbaseTransaction, Transaction
 
 from wallet import is_valid_address
 
@@ -72,14 +72,17 @@ class Blockchain:
         return self.chain[-1]
 
 
-    def create_candidate_block(self, miner_address):
+    def create_candidate_block(self, miner_address, transactions=None):
 
         if not is_valid_address(miner_address):
             raise ValueError("Invalid miner address")
 
         height = len(self.chain)
 
-        reward = get_block_subsidy(height)
+        normal_txs = deepcopy(list(transactions) if transactions is not None else [])
+        updated = deepcopy(self.utxo_set)
+        total_fees = sum(updated.apply_transaction(tx, height) for tx in normal_txs)
+        reward = get_block_subsidy(height) + total_fees
 
         coinbase = CoinbaseTransaction(
             height,
@@ -87,7 +90,7 @@ class Blockchain:
             reward
         )
 
-        transactions = [coinbase]
+        transactions = [coinbase] + normal_txs
 
         previous = self.get_latest_block()
 
@@ -108,9 +111,9 @@ class Blockchain:
         return Block(header, transactions)
 
 
-    def validate_coinbase(self, block, height):
+    def validate_coinbase(self, block, height, total_fees=0):
 
-        if len(block.transactions) != 1:
+        if not block.transactions:
             return False
 
         tx = block.transactions[0]
@@ -130,7 +133,7 @@ class Blockchain:
         if tx.amount < 0:
             return False
 
-        if tx.amount > get_block_subsidy(height):
+        if tx.amount > get_block_subsidy(height) + total_fees:
             return False
 
         if not is_valid_address(tx.recipient):
@@ -162,52 +165,36 @@ class Blockchain:
         utxo_set.add(utxo)
 
 
+    def apply_block_transactions(self, block, height, utxo_set):
+        if not block.transactions or type(block.transactions[0]) is not CoinbaseTransaction:
+            raise ValueError("Missing coinbase")
+        updated = deepcopy(utxo_set)
+        total_fees = 0
+        for tx in block.transactions[1:]:
+            total_fees += updated.apply_transaction(tx, height)
+        if not self.validate_coinbase(block, height, total_fees):
+            raise ValueError("Invalid coinbase reward")
+        self.register_coinbase(block, height, updated)
+        return updated
+
+    def validate_block(self, block, previous):
+        return (type(block) is Block
+                and block.header.previous_hash == previous.hash
+                and block.header.version == BLOCK_VERSION
+                and block.header.bits == INITIAL_BITS
+                and block.is_valid())
+
     def add_block(self, block):
-
         try:
-
-            height = len(self.chain)
-
-            previous = self.get_latest_block()
-
-            if block.header.previous_hash != previous.hash:
+            candidate = deepcopy(block)
+            if not self.validate_block(candidate, self.get_latest_block()):
                 return False
-
-            if block.header.version != BLOCK_VERSION:
-                return False
-
-            if block.header.bits != INITIAL_BITS:
-                return False
-
-            if not self.validate_coinbase(block, height):
-                return False
-
-            if not block.is_valid():
-                return False
-
-            updated_utxos = deepcopy(self.utxo_set)
-
-            self.register_coinbase(
-                block,
-                height,
-                updated_utxos
-            )
-
-            self.chain.append(deepcopy(block))
-
-            self.utxo_set = updated_utxos
-
+            updated = self.apply_block_transactions(candidate, len(self.chain), self.utxo_set)
+            self.chain.append(candidate)
+            self.utxo_set = updated
             return True
-
-        except (
-            ValueError,
-            TypeError,
-            OverflowError,
-            AttributeError
-        ):
-
+        except (ValueError, TypeError, OverflowError, AttributeError):
             return False
-
 
     def get_balance(self, recipient):
 
@@ -232,112 +219,36 @@ class Blockchain:
 
 
     def get_total_supply(self):
-
-        supply = 0
-
-        for block in self.chain[1:]:
-
-            supply += block.transactions[0].amount
-
-        return supply
-
+        return self.utxo_set.get_total_value()
 
     def build_utxo_set(self):
-
+        if not self.chain:
+            raise ValueError("Empty blockchain")
+        genesis = self.chain[0]
+        if genesis.hash != GENESIS_HASH or genesis.transactions != [GENESIS_MESSAGE] or not genesis.is_valid():
+            raise ValueError("Invalid genesis")
         database = UTXOSet()
-
-        for height, block in enumerate(self.chain):
-
-            if height == 0:
-                continue
-
-            self.register_coinbase(
-                block,
-                height,
-                database
-            )
-
+        for height, block in enumerate(self.chain[1:], 1):
+            if not self.validate_block(block, self.chain[height - 1]):
+                raise ValueError("Invalid block")
+            database = self.apply_block_transactions(block, height, database)
         return database
 
-
     def validate_chain(self):
-
         try:
-
-            if not self.chain:
-                return False
-
-            if self.chain[0].hash != GENESIS_HASH:
-                return False
-
-            if self.chain[0].transactions != [GENESIS_MESSAGE]:
-                return False
-
-            for height, block in enumerate(self.chain):
-
-                if not block.is_valid():
-                    return False
-
-                if block.header.version != BLOCK_VERSION:
-                    return False
-
-                if block.header.bits != INITIAL_BITS:
-                    return False
-
-                if height > 0:
-
-                    previous = self.chain[height - 1]
-
-                    if block.header.previous_hash != previous.hash:
-                        return False
-
-                    if not self.validate_coinbase(block, height):
-                        return False
-
+            self.build_utxo_set()
             return True
-
-        except (
-            ValueError,
-            TypeError,
-            OverflowError,
-            AttributeError
-        ):
-
+        except (ValueError, TypeError, OverflowError, AttributeError):
             return False
-
 
     def is_valid(self):
-
         try:
-
-            if not self.validate_chain():
-                return False
-
-            expected = self.build_utxo_set()
-
-            if expected.snapshot() != self.utxo_set.snapshot():
-                return False
-
-            return True
-
-        except (
-            ValueError,
-            TypeError,
-            OverflowError,
-            AttributeError
-        ):
-
+            return self.build_utxo_set().snapshot() == self.utxo_set.snapshot()
+        except (ValueError, TypeError, OverflowError, AttributeError):
             return False
 
-
     def rebuild_utxo_set(self):
-
-        if not self.validate_chain():
-
-            raise ValueError("Invalid blockchain")
-
         self.utxo_set = self.build_utxo_set()
-
 
     def display(self):
 

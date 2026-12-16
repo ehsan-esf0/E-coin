@@ -1,104 +1,36 @@
-
 from blockchain import Blockchain
 from wallet import Wallet
 from miner import mine
+from config import COIN
 from monetary import format_amount
 
 
-chain = Blockchain()
-
-wallets = {
-    "Ali": Wallet(),
-    "Reza": Wallet(),
-    "Sara": Wallet(),
-    "Ehsan": Wallet()
-}
-
-
-miners = [
-    "Ali",
-    "Reza",
-    "Ali",
-    "Sara",
-    "Ali",
-    "Ehsan"
-]
-
-
-print("E-Coin network started")
-
-
-for name in miners:
-
-    address = wallets[name].get_address()
-
-    print("\nMiner:", name)
-
-    candidate = chain.create_candidate_block(
-        address
-    )
-
-    nonce = mine(candidate.header)
-
-    if nonce is None:
-
-        print("Mining failed")
-
-        break
-
+def mine_block(chain, wallet, transactions=None):
+    candidate = chain.create_candidate_block(wallet.get_address(), transactions)
+    if mine(candidate.header) is None:
+        raise RuntimeError("Mining failed")
     candidate.hash = candidate.calculate_hash()
-
-    if chain.add_block(candidate):
-
-        print("Block accepted")
-
-        print(
-            "Reward:",
-            format_amount(
-                candidate.transactions[0].amount
-            ),
-            "EC"
-        )
-
-    else:
-
-        print("Block rejected")
-
-        break
+    if not chain.add_block(candidate):
+        raise RuntimeError("Block rejected")
+    return candidate
 
 
-print("\n========== BALANCES ==========\n")
+def main():
+    chain = Blockchain()
+    ali, reza, ehsan = Wallet(), Wallet(), Wallet()
+    mine_block(chain, ali)
+    for _ in range(4):
+        mine_block(chain, ehsan)
+    tx = ali.create_transaction(chain, reza.get_address(), 15 * COIN, COIN)
+    block = mine_block(chain, ehsan, [tx])
+    print("Miner reward:", format_amount(block.transactions[0].amount), "EC")
+    for name, wallet in [("Ali", ali), ("Reza", reza), ("Ehsan", ehsan)]:
+        print(name)
+        chain.display_balance(wallet.get_address())
+    print("Total supply:", format_amount(chain.get_total_supply()), "EC")
+    print("Blockchain valid:", chain.is_valid())
+    chain.display_utxos()
 
-for name, wallet in wallets.items():
 
-    print("Name:", name)
-
-    chain.display_balance(
-        wallet.get_address()
-    )
-
-    print("-" * 50)
-
-
-chain.display_utxos()
-
-
-print("\n========== NETWORK ==========\n")
-
-print("Block height:", len(chain.chain) - 1)
-
-print(
-    "Total supply:",
-    format_amount(chain.get_total_supply()),
-    "EC"
-)
-
-print(
-    "UTXO value:",
-    format_amount(
-        chain.utxo_set.get_total_value()
-    ),
-    "EC"
-)
-
-print("Blockchain valid:", chain.is_valid())
+if __name__ == "__main__":
+    main()

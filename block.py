@@ -3,7 +3,7 @@ import hashlib
 
 from config import HEADER_SIZE
 from difficulty import check_proof_of_work
-from transaction import CoinbaseTransaction
+from transaction import CoinbaseTransaction, Transaction
 
 
 def double_sha256(data):
@@ -19,7 +19,7 @@ def serialize_transaction(tx):
 
         return tx.encode("utf-8")
 
-    if isinstance(tx, CoinbaseTransaction):
+    if type(tx) in (CoinbaseTransaction, Transaction):
 
         return tx.serialize()
 

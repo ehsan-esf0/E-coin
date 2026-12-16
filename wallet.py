@@ -99,6 +99,14 @@ def verify_signature(public_key, message, signature):
         return False
 
 
+def verify_ownership(owner_address, public_key, message, signature):
+    return (is_valid_address(owner_address)
+            and isinstance(public_key, bytes) and len(public_key) == 33
+            and public_key[0] in (2, 3)
+            and public_key_to_address(public_key) == owner_address
+            and verify_signature(public_key, message, signature))
+
+
 class Wallet:
 
     def __init__(self):
@@ -131,6 +139,40 @@ class Wallet:
             message,
             ec.ECDSA(hashes.SHA256())
         )
+
+
+    def create_transaction(self, blockchain, recipient, amount, fee=0):
+        from transaction import Transaction, TransactionInput, TransactionOutput
+
+        if not is_valid_address(recipient):
+            raise ValueError("Invalid recipient")
+        if type(amount) is not int or amount <= 0:
+            raise ValueError("Invalid payment amount")
+        if type(fee) is not int or fee < 0:
+            raise ValueError("Invalid fee")
+        address = self.get_address()
+        height = len(blockchain.chain)
+        available = sorted(blockchain.get_utxos(address), key=lambda u: (u.height, u.txid, u.index))
+        inputs = []
+        total = 0
+        for utxo in available:
+            if not utxo.amount or not utxo.is_mature(height):
+                continue
+            inputs.append(TransactionInput(utxo.txid, utxo.index, self.get_public_key()))
+            total += utxo.amount
+            if total >= amount + fee:
+                break
+        if total < amount + fee:
+            raise ValueError("Insufficient mature funds")
+        outputs = [TransactionOutput(amount, recipient)]
+        change = total - amount - fee
+        if change:
+            outputs.append(TransactionOutput(change, address))
+        tx = Transaction(inputs, outputs)
+        for i, tx_input in enumerate(tx.inputs):
+            tx_input.signature = self.sign(tx.signing_message(i))
+        tx.serialize()
+        return tx
 
 
     def display(self):
