@@ -1,5 +1,6 @@
 """Independent, single-core HTTP mining client."""
 import argparse
+import os
 import hashlib
 import json
 import time
@@ -14,6 +15,12 @@ def request(base, path, data=None):
     body = None if data is None else json.dumps(data).encode('utf-8')
     req = Request(base.rstrip('/') + path, data=body,
                   headers={'Content-Type': 'application/json'})
+    token = os.environ.get('ECOIN_MINER_TOKEN')
+    if token and path.startswith('/mining/'):
+        url = urlsplit(base)
+        if url.scheme != 'https' and url.hostname not in ('127.0.0.1','localhost','::1'):
+            raise ValueError('Miner token requires HTTPS')
+        req.add_unredirected_header('Authorization', 'Bearer '+token)
     with urlopen(req, timeout=5) as response:
         return json.load(response)
 

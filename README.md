@@ -1,54 +1,88 @@
-# E-Coin Part 16 — Network wallet
+# E-Coin
 
-Extract into a new directory. Back up your existing database and encrypted wallets before copying them. Only the node should open ecoin.db. The wallet needs only its encrypted PEM files.
+**Educational blockchain · FPGA mining · Hardware engineering**
 
-## Run on Kali Linux
+Version 1.0.0 | Python + Verilog student project
+
+E-Coin is a centralized educational blockchain inspired by Bitcoin. Students design their own FPGA double SHA-256 miners and connect them to a shared node through a supplied Python host. It is not a production cryptocurrency or a decentralized consensus network.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  W[Wallet] -->|HTTP or HTTPS| N[Central node]
+  B[Browser] --> N
+  N <-->|Mining API| H[Python host]
+  H <-->|UART| F[Student FPGA]
+  N --> D[(Blockchain SQLite)]
+  I[Instructor benchmark] --> C[(Competition SQLite)]
+  C --> N
+```
+
+## Quick start (Linux)
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python -m node.server --db ecoin.db
+python -m node.server
 ```
 
-In another terminal, activate the same environment and run `python wallet_app.py`.
-Set `ECOIN_NODE_URL=http://127.0.0.1:8000` to configure the wallet endpoint (default shown). The GUI refreshes every five seconds and has a Refresh button. Offline data is cleared rather than presented as current. Network calls are synchronous with a three-second socket timeout; the GUI may pause during requests. The existing stylesheet and encrypted wallet format are unchanged. The local mining tab is removed; remote mining is not implemented.
+In separate terminals, activate the environment and run `python wallet_app.py`. Create a wallet and copy its public address. Then run:
 
-## Testing funds
+```bash
+python -m sdk.verify --emulate
+python -m sdk.host --emulate --address YOUR_ADDRESS --blocks 1
+```
 
-Before starting the node, use `python persistent_demo.py --db ecoin.db --wallet wallets/NAME.pem --mine` five times with an existing wallet to obtain mature funds. Stop the node before any offline database writer runs. Do not stop a node with pending transactions expecting them to survive: the mempool is volatile. Existing offline demos and legacy local service remain available for regression tests. No remote mining endpoint is provided.
+Open [the explorer](http://127.0.0.1:8000/explorer). For a physical board replace `--emulate` with `--port /dev/ttyUSB0` (actual device may differ). CPU reference: `python -m miner.network_miner --address YOUR_ADDRESS --blocks 1`.
 
-## API
+## Features
 
-Part 15 endpoints remain unchanged. GET /wallet?address=ADDRESS adds a single snapshot containing confirmed, mature, immature, available, pending_net, height, mempool_count and history. GET /utxos returns spendable outputs; POST /transactions accepts signed JSON. Amounts are integer base units. Wallet signs locally, and node revalidates every submission. A timeout after submission can mean the outcome is unknown; inspect history before retrying.
+- Bitcoin-style 80-byte headers, double SHA-256, difficulty adjustment and UTXO validation.
+- Encrypted local wallets, signed transactions, mempool and SQLite persistence.
+- HTTP mining API, binary UART SDK, emulator and correctness vectors.
+- Live explorer and separate supervised hardware efficiency rankings.
+- Wallet-bound miner tokens, rate limits, backup utility and deployment templates.
 
-## Tests and limitations
+## Documentation
 
-`python -m unittest discover -v` runs regression and remote wallet tests. GUI runtime not tested (PyQt6 unavailable in build environment). HTTP is unauthenticated and unencrypted by default; use loopback for development, not public internet. The wallet trusts the central node's reported state. History scans the chain on each refresh; not optimized for large chains. No background GUI network worker yet. No FPGA or remote mining changes.
+- [System overview](docs/E-Coin_Overview.pdf)
+- [Student assignment](docs/Student_Assignment.pdf)
+- [Hardware implementation guide](docs/Hardware_Implementation_Guide.pdf)
+- [Mining protocol](docs/Mining_Protocol.pdf)
+- [Competition rules](docs/Competition_Rules.pdf)
+- [Installation guide](docs/Installation_Guide.pdf)
+- [Server deployment](docs/Server_Deployment.pdf)
 
-## Part 17: remote mining protocol
-POST /mining/jobs with {"address":"EC..."} returns job_id, 80-byte header hex, target hex, height, reward_address, reward (base units), expires_in. POST /mining/submit with {"job_id":"...","nonce":123} verifies and commits the stored candidate. HTTP 409 means unknown/expired/stale job; 400 means invalid request or proof. Jobs expire after 120 seconds, at most 128 are retained, and all are invalidated on a successful block. The nonce occupies bytes 76–79 in little-endian order; compare double SHA256 digest as a little-endian integer to the target. No remote mining application yet (Part 18); tests include a reference solver. Localhost only by default; no authentication, TLS or rate limiting. Do not run offline mining against the live database.
+## Repository
 
-## Part 18: independent network miner
+| Directory | Purpose |
+|---|---|
+| common/ | Shared block, transaction and crypto primitives |
+| node/ | Blockchain, storage and HTTP API |
+| wallet/ | Desktop wallet and signing |
+| miner/ | CPU reference miner |
+| sdk/ | FPGA host, emulator, codec and test vectors |
+| competition/ | Instructor registration and benchmarks |
+| explorer/ | Read-only web interface |
+| deploy/ | Security administration and deployment |
+| tests/ | Automated regression tests |
 
-Start the node (`python -m node.server`), then in a separate terminal run
-`python -m miner.network_miner --address YOUR_PUBLIC_ADDRESS --blocks 2`.
-Omit `--blocks` for continuous mining; Ctrl+C stops it. Use `--node http://HOST:8000`
-for a trusted LAN node. No wallet key or database is needed by the miner.
-The miner polls the tip roughly every second, checks job expiry in batches,
-and retries connection errors after three seconds. A lost submission response
-may mean the block was accepted; the accepted-block counter counts only acknowledged
-solutions. Hash rate includes polling time. Single-core reference implementation;
-no FPGA or public-network security yet.
+## Competition
 
-## Part 19
-See [official protocol](docs/PROTOCOL.md), `sdk/protocol.py` and `python -m unittest tests.test_uart_protocol -v`.
+Score = 256 × completed hashes / (elapsed seconds × implemented LUTs). Compare only identical benchmark profiles. Instructor-controlled rebuilds, instrumentation and inspection are required; reported counters alone cannot prove work. Demo results are separate.
 
-## Part 20: Student SDK
-Run `python -m node.server` and create a wallet. Run `python -m sdk.host --emulate --address YOUR_ADDRESS --blocks 1`. For a physical board install pyserial and replace `--emulate` with `--port /dev/ttyUSB0` (actual port varies). Run `python -m sdk.verify --emulate` or `python -m sdk.verify --port /dev/ttyUSB0` for basic deterministic checks. See docs/STUDENT_SDK.md and docs/PROTOCOL.md. No Verilog solution supplied.
+## Verification
 
-## Part 21
-See [competition administration and measurement policy](docs/COMPETITION.md).
+```bash
+python -m unittest discover -v
+```
 
-## Part 22 web explorer
-Run `python3 -m node.server --competition-db competition.db` and open http://127.0.0.1:8000/explorer. See [explorer guide](docs/EXPLORER.md).
+## Security and operational limits
+
+Local development is unauthenticated. Never expose port 8000 publicly. Follow the deployment PDF for HTTPS, credentials, firewall and backups. Only one node may write the blockchain database. Back up encrypted wallets separately; pending transactions and mining jobs are volatile. Physical FPGA, desktop GUI and production deployment require acceptance testing. No independent security audit has been performed.
+
+## License
+
+No software license has been approved. Do not assume permission to redistribute or reuse the code beyond authorization from its owner.

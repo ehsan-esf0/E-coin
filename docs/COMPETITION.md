@@ -1,4 +1,4 @@
-# Instructor-controlled competition (Part 21)
+# Instructor-controlled competition
 
 Registration is local, with unique wallet addresses and random student IDs. It is not authentication or proof of wallet ownership. Verify identity and wallet ownership in person. Keep the competition database and administrator machine private. No student-facing write API exists.
 

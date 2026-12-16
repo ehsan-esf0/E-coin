@@ -32,12 +32,14 @@ class MiningManager:
                     reward_address=address, reward=block.transactions[0].amount,
                     expires_in=self.ttl)
 
-    def submit(self, job_id, nonce):
+    def submit(self, job_id, nonce, owner=None):
         if not isinstance(job_id, str) or type(nonce) is not int or not 0 <= nonce <= MAX_NONCE:
             raise ValueError('Invalid job ID or nonce')
         self.prune()
         if job_id not in self.jobs:
             raise LookupError('Unknown, expired or stale job')
+        if owner is not None and self.jobs[job_id][0].transactions[0].recipient != owner:
+            raise LookupError("Unknown, expired or stale job")
         block = deepcopy(self.jobs[job_id][0])
         block.header.nonce = nonce
         block.hash = block.calculate_hash()
