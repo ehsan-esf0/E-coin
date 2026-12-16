@@ -1,0 +1,6 @@
+wallets/
+*.pem
+*.db
+*.db-*
+__pycache__/
+.venv/
