@@ -1,6 +1,8 @@
 """Local educational HTTP API; one request at a time."""
 import argparse
 import json
+from pathlib import Path
+from explorer.views import render, page
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from common.config import COIN
@@ -32,6 +34,25 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         chain = self.server.chain
         url = urlparse(self.path)
+        if url.path == '/explorer' or url.path.startswith('/explorer/'):
+            if url.path == '/explorer/style.css':
+                body = (Path(__file__).resolve().parents[1] / 'explorer/style.css').read_bytes()
+                status, content_type = 200, 'text/css; charset=utf-8'
+            else:
+                try:
+                    status, html = render(chain, url.path, url.query, self.server.competition_db)
+                except (ValueError, OverflowError):
+                    status, html = 400, page('Invalid search', '<p>Check your search input.</p>')
+                body, content_type = html.encode('utf-8'), 'text/html; charset=utf-8'
+            self.send_response(status)
+            self.send_header('Content-Type', content_type)
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         height = len(chain.chain) - 1
         try:
             if url.path == '/info':
@@ -116,8 +137,9 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(201, {'txid': txid, 'status': 'pending'})
 
 
-def make_server(chain, host='127.0.0.1', port=8000):
+def make_server(chain, host='127.0.0.1', port=8000, competition_db='competition.db'):
     server = HTTPServer((host, port), Handler)
+    server.competition_db = competition_db
     server.chain = chain
     server.mining = MiningManager(chain)
     return server
@@ -128,8 +150,9 @@ def main():
     parser.add_argument('--db', default='ecoin.db')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8000)
+    parser.add_argument('--competition-db', default='competition.db')
     args = parser.parse_args()
-    with make_server(Blockchain(args.db), args.host, args.port) as server:
+    with make_server(Blockchain(args.db), args.host, args.port, args.competition_db) as server:
         print(f'E-Coin node listening on {args.host}:{args.port}', flush=True)
         try:
             server.serve_forever()

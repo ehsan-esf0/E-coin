@@ -49,3 +49,6 @@ Run `python -m node.server` and create a wallet. Run `python -m sdk.host --emula
 
 ## Part 21
 See [competition administration and measurement policy](docs/COMPETITION.md).
+
+## Part 22 web explorer
+Run `python3 -m node.server --competition-db competition.db` and open http://127.0.0.1:8000/explorer. See [explorer guide](docs/EXPLORER.md).
