@@ -25,3 +25,18 @@ Part 15 endpoints remain unchanged. GET /wallet?address=ADDRESS adds a single sn
 ## Tests and limitations
 
 `python -m unittest discover -v` runs regression and remote wallet tests. GUI runtime not tested (PyQt6 unavailable in build environment). HTTP is unauthenticated and unencrypted by default; use loopback for development, not public internet. The wallet trusts the central node's reported state. History scans the chain on each refresh; not optimized for large chains. No background GUI network worker yet. No FPGA or remote mining changes.
+
+## Part 17: remote mining protocol
+POST /mining/jobs with {"address":"EC..."} returns job_id, 80-byte header hex, target hex, height, reward_address, reward (base units), expires_in. POST /mining/submit with {"job_id":"...","nonce":123} verifies and commits the stored candidate. HTTP 409 means unknown/expired/stale job; 400 means invalid request or proof. Jobs expire after 120 seconds, at most 128 are retained, and all are invalidated on a successful block. The nonce occupies bytes 76–79 in little-endian order; compare double SHA256 digest as a little-endian integer to the target. No remote mining application yet (Part 18); tests include a reference solver. Localhost only by default; no authentication, TLS or rate limiting. Do not run offline mining against the live database.
+
+## Part 18: independent network miner
+
+Start the node (`python -m node.server`), then in a separate terminal run
+`python -m miner.network_miner --address YOUR_PUBLIC_ADDRESS --blocks 2`.
+Omit `--blocks` for continuous mining; Ctrl+C stops it. Use `--node http://HOST:8000`
+for a trusted LAN node. No wallet key or database is needed by the miner.
+The miner polls the tip roughly every second, checks job expiry in batches,
+and retries connection errors after three seconds. A lost submission response
+may mean the block was accepted; the accepted-block counter counts only acknowledged
+solutions. Hash rate includes polling time. Single-core reference implementation;
+no FPGA or public-network security yet.

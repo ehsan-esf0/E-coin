@@ -11,6 +11,7 @@ from node.blockchain import Blockchain
 from common.codec import decode_transaction
 from node.storage import serialize_block
 from node.history import history
+from node.mining_manager import MiningManager
 
 MAX_BODY = 512 * 1024
 
@@ -71,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(200, data)
 
     def do_POST(self):
-        if self.path != '/transactions':
+        if self.path not in ('/transactions', '/mining/jobs', '/mining/submit'):
             return self.respond(404, {'error': 'Endpoint not found'})
         if self.headers.get_content_type() != 'application/json':
             return self.respond(415, {'error': 'Expected application/json'})
@@ -87,6 +88,19 @@ class Handler(BaseHTTPRequestHandler):
             if len(raw) != length:
                 raise ValueError('Incomplete body')
             data = json.loads(raw)
+            if self.path.startswith('/mining/'):
+                if not isinstance(data, dict):
+                    raise ValueError('Expected object')
+                try:
+                    if self.path == '/mining/jobs':
+                        result = self.server.mining.create(data['address'])
+                    else:
+                        result = self.server.mining.submit(data['job_id'], data['nonce'])
+                except LookupError as exc:
+                    if isinstance(exc, KeyError):
+                        raise ValueError('Missing field') from exc
+                    return self.respond(409, {'error': str(exc)})
+                return self.respond(201, result)
             if not isinstance(data, dict) or data.get('type') != 'normal':
                 raise ValueError('Expected normal transaction')
             for key in ('inputs', 'outputs'):
@@ -98,13 +112,14 @@ class Handler(BaseHTTPRequestHandler):
             tx.serialize()
             txid = self.server.chain.submit_transaction(tx)
         except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError, TimeoutError):
-            return self.respond(400, {'error': 'Invalid or rejected transaction'})
+            return self.respond(400, {'error': 'Invalid or rejected mining request' if self.path.startswith('/mining/') else 'Invalid or rejected transaction'})
         self.respond(201, {'txid': txid, 'status': 'pending'})
 
 
 def make_server(chain, host='127.0.0.1', port=8000):
     server = HTTPServer((host, port), Handler)
     server.chain = chain
+    server.mining = MiningManager(chain)
     return server
 
 
