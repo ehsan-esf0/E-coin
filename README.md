@@ -48,12 +48,7 @@ Open [the explorer](http://127.0.0.1:8000/explorer). For a physical board replac
 ## Documentation
 
 - [System overview](docs/E-Coin_Overview.pdf)
-- [Student assignment](docs/Student_Assignment.pdf)
-- [Hardware implementation guide](docs/Hardware_Implementation_Guide.pdf)
-- [Mining protocol](docs/Mining_Protocol.pdf)
-- [Competition rules](docs/Competition_Rules.pdf)
-- [Installation guide](docs/Installation_Guide.pdf)
-- [Server deployment](docs/Server_Deployment.pdf)
+- [Hardware implementation guide](docs/Guide.pdf)
 
 ## Repository
 
