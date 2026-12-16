@@ -13,6 +13,7 @@ from transaction import CoinbaseTransaction, Transaction
 from wallet import is_valid_address
 
 from utxo import UTXO, UTXOSet
+from mempool import Mempool
 
 from monetary import (
     get_block_subsidy,
@@ -39,6 +40,7 @@ class Blockchain:
         ]
 
         self.utxo_set = UTXOSet()
+        self.mempool = Mempool()
 
 
     def create_genesis_block(self):
@@ -72,14 +74,15 @@ class Blockchain:
         return self.chain[-1]
 
 
-    def create_candidate_block(self, miner_address, transactions=None):
+    def create_candidate_block(self, miner_address, transactions=None, limit=100):
 
         if not is_valid_address(miner_address):
             raise ValueError("Invalid miner address")
 
         height = len(self.chain)
 
-        normal_txs = deepcopy(list(transactions) if transactions is not None else [])
+        normal_txs = (self.mempool.select(self.utxo_set, height, limit)
+                      if transactions is None else deepcopy(list(transactions)))
         updated = deepcopy(self.utxo_set)
         total_fees = sum(updated.apply_transaction(tx, height) for tx in normal_txs)
         reward = get_block_subsidy(height) + total_fees
@@ -190,11 +193,27 @@ class Blockchain:
             if not self.validate_block(candidate, self.get_latest_block()):
                 return False
             updated = self.apply_block_transactions(candidate, len(self.chain), self.utxo_set)
+            included = [tx.calculate_hash() for tx in candidate.transactions[1:]]
+            pending = self.mempool.reconciled(updated, len(self.chain) + 1, included)
             self.chain.append(candidate)
             self.utxo_set = updated
+            self.mempool = pending
             return True
         except (ValueError, TypeError, OverflowError, AttributeError):
             return False
+
+    def submit_transaction(self, tx):
+        return self.mempool.add(tx, self.utxo_set, len(self.chain))
+
+    def get_available_utxos(self, recipient, include_pending=False):
+        height = len(self.chain)
+        database = (self.mempool.projected_utxos(self.utxo_set, height)
+                    if include_pending else self.utxo_set)
+        return [u for u in database.get_utxos(recipient)
+                if u.is_mature(height) and not self.mempool.is_reserved(u.get_outpoint())]
+
+    def get_available_balance(self, recipient, include_pending=False):
+        return sum(u.amount for u in self.get_available_utxos(recipient, include_pending))
 
     def get_balance(self, recipient):
 
@@ -248,7 +267,10 @@ class Blockchain:
             return False
 
     def rebuild_utxo_set(self):
-        self.utxo_set = self.build_utxo_set()
+        updated = self.build_utxo_set()
+        pending = self.mempool.reconciled(updated, len(self.chain))
+        self.utxo_set = updated
+        self.mempool = pending
 
     def display(self):
 

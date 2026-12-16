@@ -141,7 +141,7 @@ class Wallet:
         )
 
 
-    def create_transaction(self, blockchain, recipient, amount, fee=0):
+    def create_transaction(self, blockchain, recipient, amount, fee=0, include_pending=False):
         from transaction import Transaction, TransactionInput, TransactionOutput
 
         if not is_valid_address(recipient):
@@ -152,7 +152,7 @@ class Wallet:
             raise ValueError("Invalid fee")
         address = self.get_address()
         height = len(blockchain.chain)
-        available = sorted(blockchain.get_utxos(address), key=lambda u: (u.height, u.txid, u.index))
+        available = sorted(blockchain.get_available_utxos(address, include_pending), key=lambda u: (u.height, u.txid, u.index))
         inputs = []
         total = 0
         for utxo in available:
