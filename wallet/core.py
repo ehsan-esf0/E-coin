@@ -100,24 +100,33 @@ class Wallet:
 
 
     def create_transaction(self, blockchain, recipient, amount, fee=0, include_pending=False):
-        from common.transaction import Transaction, TransactionInput, TransactionOutput
+        height = len(blockchain.chain)
+        available = blockchain.get_available_utxos(self.get_address(), include_pending)
+        return self.sign_from_utxos([vars(u) for u in available], height, recipient, amount, fee)
 
+    def sign_from_utxos(self, outputs, height, recipient, amount, fee=0):
+        from common.transaction import Transaction, TransactionInput, TransactionOutput
+        from common.config import COINBASE_MATURITY
         if not is_valid_address(recipient):
             raise ValueError("Invalid recipient")
-        if type(amount) is not int or amount <= 0:
-            raise ValueError("Invalid payment amount")
-        if type(fee) is not int or fee < 0:
-            raise ValueError("Invalid fee")
+        if type(amount) is not int or amount <= 0 or type(fee) is not int or fee < 0:
+            raise ValueError("Invalid amount or fee")
         address = self.get_address()
-        height = len(blockchain.chain)
-        available = sorted(blockchain.get_available_utxos(address, include_pending), key=lambda u: (u.height, u.txid, u.index))
+        available = sorted(outputs, key=lambda u: (u['height'], u['txid'], u['index']))
         inputs = []
         total = 0
+        seen = set()
         for utxo in available:
-            if not utxo.amount or not utxo.is_mature(height):
+            outpoint = (utxo['txid'], utxo['index'])
+            if outpoint in seen or utxo['recipient'] != address:
+                raise ValueError("Invalid remote output")
+            seen.add(outpoint)
+            if type(utxo['amount']) is not int or utxo['amount'] <= 0 or utxo['height'] > height:
                 continue
-            inputs.append(TransactionInput(utxo.txid, utxo.index, self.get_public_key()))
-            total += utxo.amount
+            if utxo['coinbase'] and height - utxo['height'] < COINBASE_MATURITY:
+                continue
+            inputs.append(TransactionInput(*outpoint, self.get_public_key()))
+            total += utxo['amount']
             if total >= amount + fee:
                 break
         if total < amount + fee:

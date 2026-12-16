@@ -1,24 +1,27 @@
-# E-Coin Part 13 — Package separation
+# E-Coin Part 16 — Network wallet
 
-Use a new directory, not an overlay of the old project. Copy your existing ecoin.db and wallets/ directory after closing the old application; retain backups. If SQLite sidecar files exist, use a consistent SQLite backup rather than copying a live database. No format migration is required. Run only one local process against the database at a time.
+Extract into a new directory. Back up your existing database and encrypted wallets before copying them. Only the node should open ecoin.db. The wallet needs only its encrypted PEM files.
 
-## Kali Linux
+## Run on Kali Linux
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python wallet_app.py
+python -m node.server --db ecoin.db
 ```
 
-Run from the project root. Other entry points: `python main.py` (in-memory demonstration), `python persistent_demo.py --help` (persistent CLI), `python mine_genesis.py` (genesis mining), `python -m unittest discover -v` (tests).
+In another terminal, activate the same environment and run `python wallet_app.py`.
+Set `ECOIN_NODE_URL=http://127.0.0.1:8000` to configure the wallet endpoint (default shown). The GUI refreshes every five seconds and has a Refresh button. Offline data is cleared rather than presented as current. Network calls are synchronous with a three-second socket timeout; the GUI may pause during requests. The existing stylesheet and encrypted wallet format are unchanged. The local mining tab is removed; remote mining is not implemented.
 
-## Packages
+## Testing funds
 
-- common: block/header/Merkle tree, transaction encoding, config, difficulty, monetary rules and public cryptographic helpers.
-- node: blockchain validation, UTXO state, mempool, SQLite storage and local mining orchestration.
-- miner: CPU nonce search and genesis utility. No wallet or node dependency in CPU search.
-- wallet: private keys, encrypted PEM storage, signing, local service and unchanged black/yellow GUI styling. The local service still calls the node in-process; this is not yet a remote client.
-- tests: regression and package-boundary tests.
+Before starting the node, use `python persistent_demo.py --db ecoin.db --wallet wallets/NAME.pem --mine` five times with an existing wallet to obtain mature funds. Stop the node before any offline database writer runs. Do not stop a node with pending transactions expecting them to survive: the mempool is volatile. Existing offline demos and legacy local service remain available for regression tests. No remote mining endpoint is provided.
 
-The root wallet_app.py remains the GUI launcher. The root ecoin.db and wallets/ paths remain unchanged. The GUI has not been runtime-tested here (PyQt6 unavailable). Pending transactions remain in RAM; no networking or FPGA protocol has been added. Locking does not guarantee secure key erasure.
+## API
+
+Part 15 endpoints remain unchanged. GET /wallet?address=ADDRESS adds a single snapshot containing confirmed, mature, immature, available, pending_net, height, mempool_count and history. GET /utxos returns spendable outputs; POST /transactions accepts signed JSON. Amounts are integer base units. Wallet signs locally, and node revalidates every submission. A timeout after submission can mean the outcome is unknown; inspect history before retrying.
+
+## Tests and limitations
+
+`python -m unittest discover -v` runs regression and remote wallet tests. GUI runtime not tested (PyQt6 unavailable in build environment). HTTP is unauthenticated and unencrypted by default; use loopback for development, not public internet. The wallet trusts the central node's reported state. History scans the chain on each refresh; not optimized for large chains. No background GUI network worker yet. No FPGA or remote mining changes.

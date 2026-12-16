@@ -69,3 +69,8 @@ class Mempool:
             except ValueError:
                 continue
         return fresh
+
+    def entries(self):
+        from common.codec import encode_transaction
+        return [dict(txid=txid, fee=fee, size=size, transaction=encode_transaction(tx))
+                for txid, (tx, fee, size) in self._entries.items()]

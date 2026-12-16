@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from wallet.service import WalletService, units
+from node.legacy_wallet_service import WalletService, units
 from wallet import Wallet
 
 class ServiceTests(unittest.TestCase):
