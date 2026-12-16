@@ -14,6 +14,7 @@ from wallet import is_valid_address
 
 from utxo import UTXO, UTXOSet
 from mempool import Mempool
+from storage import BlockStorage, StorageError
 from difficulty import expected_bits
 from config import MAX_FUTURE_SECONDS
 
@@ -35,7 +36,7 @@ from config import (
 
 class Blockchain:
 
-    def __init__(self):
+    def __init__(self, db_path=None):
 
         self.chain = [
             self.create_genesis_block()
@@ -43,6 +44,18 @@ class Blockchain:
 
         self.utxo_set = UTXOSet()
         self.mempool = Mempool()
+        self.storage = None
+        if db_path is not None:
+            self.storage = BlockStorage(db_path)
+            saved = self.storage.load()
+            if saved:
+                self.chain = saved
+                try:
+                    self.utxo_set = self.build_utxo_set()
+                except (ValueError, TypeError, OverflowError, AttributeError) as exc:
+                    raise StorageError("Stored blockchain failed validation") from exc
+            else:
+                self.storage.append(0, self.chain[0])
 
 
     def create_genesis_block(self):
@@ -205,6 +218,8 @@ class Blockchain:
             updated = self.apply_block_transactions(candidate, len(self.chain), self.utxo_set)
             included = [tx.calculate_hash() for tx in candidate.transactions[1:]]
             pending = self.mempool.reconciled(updated, len(self.chain) + 1, included)
+            if self.storage is not None:
+                self.storage.append(len(self.chain), candidate)
             self.chain.append(candidate)
             self.utxo_set = updated
             self.mempool = pending
