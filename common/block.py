@@ -1,9 +1,9 @@
 
 import hashlib
 
-from config import HEADER_SIZE
-from difficulty import check_proof_of_work
-from transaction import CoinbaseTransaction, Transaction
+from common.config import HEADER_SIZE
+from common.difficulty import check_proof_of_work
+from common.transaction import CoinbaseTransaction, Transaction
 
 
 def double_sha256(data):

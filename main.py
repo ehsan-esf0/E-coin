@@ -1,18 +1,11 @@
-from blockchain import Blockchain
+from node.blockchain import Blockchain
 from wallet import Wallet
-from miner import mine
-from config import COIN
-from monetary import format_amount
+from miner.cpu_miner import mine
+from common.config import COIN
+from common.monetary import format_amount
 
 
-def mine_block(chain, wallet, transactions=None):
-    candidate = chain.create_candidate_block(wallet.get_address(), transactions)
-    if mine(candidate.header) is None:
-        raise RuntimeError("Mining failed")
-    candidate.hash = candidate.calculate_hash()
-    if not chain.add_block(candidate):
-        raise RuntimeError("Block rejected")
-    return candidate
+from node.local_mining import mine_block
 
 
 def main():

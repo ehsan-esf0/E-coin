@@ -1,5 +1,5 @@
 from copy import deepcopy
-from transaction import Transaction
+from common.transaction import Transaction
 
 
 class Mempool:

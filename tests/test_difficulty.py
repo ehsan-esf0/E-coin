@@ -1,11 +1,11 @@
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
-from config import INITIAL_BITS, GENESIS_TIMESTAMP, MAX_FUTURE_SECONDS
-from difficulty import bits_to_target, target_to_bits, expected_bits
-from blockchain import Blockchain
+from common.config import INITIAL_BITS, GENESIS_TIMESTAMP, MAX_FUTURE_SECONDS
+from common.difficulty import bits_to_target, target_to_bits, expected_bits
+from node.blockchain import Blockchain
 from wallet import Wallet
-from miner import mine
+from miner.cpu_miner import mine
 
 class DifficultyTests(unittest.TestCase):
     def history(self, gap, bits=INITIAL_BITS, count=20):
@@ -36,7 +36,7 @@ class DifficultyTests(unittest.TestCase):
         address = Wallet().get_address()
         for height in range(1, 22):
             now = GENESIS_TIMESTAMP + height*15
-            with patch('blockchain.time.time', return_value=now):
+            with patch('node.blockchain.time.time', return_value=now):
                 block = chain.create_candidate_block(address)
                 if height == 20:
                     self.assertEqual(block.header.bits, target_to_bits(bits_to_target(INITIAL_BITS)//2))
@@ -54,7 +54,7 @@ class DifficultyTests(unittest.TestCase):
         chain = Blockchain()
         address = Wallet().get_address()
         now = GENESIS_TIMESTAMP + 30
-        with patch('blockchain.time.time', return_value=now):
+        with patch('node.blockchain.time.time', return_value=now):
             for timestamp in (GENESIS_TIMESTAMP, now+MAX_FUTURE_SECONDS+1):
                 block = chain.create_candidate_block(address)
                 block.header.timestamp = timestamp

@@ -1,5 +1,5 @@
 
-from config import (
+from common.config import (
     COIN,
     INITIAL_REWARD,
     HALVING_INTERVAL

@@ -4,11 +4,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from contextlib import closing
-from blockchain import Blockchain
-from storage import StorageError, serialize_block, deserialize_block
+from node.blockchain import Blockchain
+from node.storage import StorageError, serialize_block, deserialize_block
 from wallet import Wallet
-from main import mine_block
-from config import COIN
+from node.local_mining import mine_block
+from common.config import COIN
 
 
 class StorageTests(unittest.TestCase):

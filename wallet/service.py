@@ -1,10 +1,10 @@
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from blockchain import Blockchain
-from config import COIN
-from transaction import CoinbaseTransaction, Transaction
+from node.blockchain import Blockchain
+from common.config import COIN
+from common.transaction import CoinbaseTransaction, Transaction
 from wallet import Wallet
-from main import mine_block
+from node.local_mining import mine_block
 
 
 def units(text):

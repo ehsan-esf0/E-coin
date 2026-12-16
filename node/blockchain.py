@@ -2,28 +2,28 @@
 import time
 from copy import deepcopy
 
-from block import (
+from common.block import (
     Block,
     BlockHeader,
     calculate_merkle_root
 )
 
-from transaction import CoinbaseTransaction, Transaction
+from common.transaction import CoinbaseTransaction, Transaction
 
-from wallet import is_valid_address
+from common.crypto import is_valid_address
 
-from utxo import UTXO, UTXOSet
-from mempool import Mempool
-from storage import BlockStorage, StorageError
-from difficulty import expected_bits
-from config import MAX_FUTURE_SECONDS
+from node.utxo import UTXO, UTXOSet
+from node.mempool import Mempool
+from node.storage import BlockStorage, StorageError
+from common.difficulty import expected_bits
+from common.config import MAX_FUTURE_SECONDS
 
-from monetary import (
+from common.monetary import (
     get_block_subsidy,
     format_amount
 )
 
-from config import (
+from common.config import (
     BLOCK_VERSION,
     ZERO_HASH,
     INITIAL_BITS,

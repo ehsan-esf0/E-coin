@@ -1,5 +1,5 @@
 import hashlib
-from wallet import is_valid_address
+from common.crypto import is_valid_address
 
 
 class CoinbaseTransaction:

@@ -1,10 +1,10 @@
 
 from copy import deepcopy
 
-from config import COINBASE_MATURITY
-from monetary import format_amount
-from wallet import is_valid_address, verify_ownership
-from transaction import Transaction
+from common.config import COINBASE_MATURITY
+from common.monetary import format_amount
+from common.crypto import is_valid_address, verify_ownership
+from common.transaction import Transaction
 
 
 class UTXO:

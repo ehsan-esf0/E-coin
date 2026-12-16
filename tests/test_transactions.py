@@ -1,9 +1,9 @@
 import unittest
 from copy import deepcopy
-from blockchain import Blockchain
+from node.blockchain import Blockchain
 from wallet import Wallet
-from config import COIN
-from main import mine_block
+from common.config import COIN
+from node.local_mining import mine_block
 
 
 class TransactionTests(unittest.TestCase):

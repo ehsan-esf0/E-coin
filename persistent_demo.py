@@ -1,9 +1,9 @@
 import argparse
 from getpass import getpass
-from blockchain import Blockchain
+from node.blockchain import Blockchain
 from wallet import Wallet
-from main import mine_block
-from monetary import format_amount
+from node.local_mining import mine_block
+from common.monetary import format_amount
 
 
 def main():

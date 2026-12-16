@@ -7,9 +7,9 @@ from unittest.mock import patch
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from wallet import Wallet, verify_signature
-from blockchain import Blockchain
-from main import mine_block
-from config import COIN
+from node.blockchain import Blockchain
+from node.local_mining import mine_block
+from common.config import COIN
 
 
 class WalletStorageTests(unittest.TestCase):

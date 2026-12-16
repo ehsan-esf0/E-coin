@@ -3,7 +3,7 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit, QInputDialog, QFileDialog, QMessageBox, QTableWidget, QTableWidgetItem, QHeaderView, QTabWidget)
 from wallet.service import WalletService
-from monetary import format_amount
+from common.monetary import format_amount
 
 ROOT = Path(__file__).resolve().parents[1]
 

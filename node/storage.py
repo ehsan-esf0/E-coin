@@ -1,8 +1,8 @@
 import json
 import sqlite3
 from contextlib import closing
-from block import Block, BlockHeader
-from transaction import CoinbaseTransaction, Transaction, TransactionInput, TransactionOutput
+from common.block import Block, BlockHeader
+from common.transaction import CoinbaseTransaction, Transaction, TransactionInput, TransactionOutput
 
 
 class StorageError(RuntimeError):

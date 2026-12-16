@@ -1,15 +1,15 @@
-from test_transactions import TransactionTests
+from tests import test_transactions
 from copy import deepcopy
-from config import COIN
-from main import mine_block
+from common.config import COIN
+from node.local_mining import mine_block
 import unittest
 
 class MempoolTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        TransactionTests.setUpClass()
-        cls.chain = TransactionTests.chain
-        cls.ali, cls.reza, cls.miner = TransactionTests.ali, TransactionTests.reza, TransactionTests.miner
+        test_transactions.TransactionTests.setUpClass()
+        cls.chain = test_transactions.TransactionTests.chain
+        cls.ali, cls.reza, cls.miner = test_transactions.TransactionTests.ali, test_transactions.TransactionTests.reza, test_transactions.TransactionTests.miner
 
     def setUp(self):
         self.node = deepcopy(self.chain)

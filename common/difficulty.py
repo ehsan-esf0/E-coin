@@ -40,7 +40,7 @@ def target_to_bits(target):
 
 
 def expected_bits(history):
-    from config import INITIAL_BITS, BLOCK_INTERVAL, DIFFICULTY_INTERVAL, RETARGET_FACTOR
+    from common.config import INITIAL_BITS, BLOCK_INTERVAL, DIFFICULTY_INTERVAL, RETARGET_FACTOR
     height = len(history)
     if height == 0:
         return INITIAL_BITS

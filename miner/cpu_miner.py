@@ -1,8 +1,8 @@
 
 import time
 
-from config import MAX_NONCE
-from difficulty import bits_to_target
+from common.config import MAX_NONCE
+from common.difficulty import bits_to_target
 
 
 def mine(header):
