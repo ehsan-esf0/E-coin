@@ -14,6 +14,8 @@ from wallet import is_valid_address
 
 from utxo import UTXO, UTXOSet
 from mempool import Mempool
+from difficulty import expected_bits
+from config import MAX_FUTURE_SECONDS
 
 from monetary import (
     get_block_subsidy,
@@ -97,17 +99,18 @@ class Blockchain:
 
         previous = self.get_latest_block()
 
+        timestamp = max(int(time.time()), previous.header.timestamp + 1)
+        if timestamp > int(time.time()) + MAX_FUTURE_SECONDS:
+            raise ValueError("Wait for clock to catch up")
+
         header = BlockHeader(
             version=BLOCK_VERSION,
             previous_hash=previous.hash,
             merkle_root=calculate_merkle_root(
                 transactions
             ),
-            timestamp=max(
-                int(time.time()),
-                previous.header.timestamp + 1
-            ),
-            bits=INITIAL_BITS,
+            timestamp=timestamp,
+            bits=expected_bits(self.chain),
             nonce=0
         )
 
@@ -180,17 +183,24 @@ class Blockchain:
         self.register_coinbase(block, height, updated)
         return updated
 
-    def validate_block(self, block, previous):
-        return (type(block) is Block
+    def validate_block(self, block, history, now=None):
+        if type(block) is not Block or not history:
+            return False
+        previous = history[-1]
+        if now is None:
+            now = int(time.time())
+        timestamp = block.header.timestamp
+        return (type(timestamp) is int
+                and previous.header.timestamp < timestamp <= now + MAX_FUTURE_SECONDS
                 and block.header.previous_hash == previous.hash
                 and block.header.version == BLOCK_VERSION
-                and block.header.bits == INITIAL_BITS
+                and block.header.bits == expected_bits(history)
                 and block.is_valid())
 
     def add_block(self, block):
         try:
             candidate = deepcopy(block)
-            if not self.validate_block(candidate, self.get_latest_block()):
+            if not self.validate_block(candidate, self.chain):
                 return False
             updated = self.apply_block_transactions(candidate, len(self.chain), self.utxo_set)
             included = [tx.calculate_hash() for tx in candidate.transactions[1:]]
@@ -248,7 +258,7 @@ class Blockchain:
             raise ValueError("Invalid genesis")
         database = UTXOSet()
         for height, block in enumerate(self.chain[1:], 1):
-            if not self.validate_block(block, self.chain[height - 1]):
+            if not self.validate_block(block, self.chain[:height]):
                 raise ValueError("Invalid block")
             database = self.apply_block_transactions(block, height, database)
         return database

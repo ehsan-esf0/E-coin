@@ -30,3 +30,7 @@ GENESIS_HASH = (
     "0000f3747f9423af96cfc0964df47b1ff"
     "dd706dcf1c9a8e10f31bcefe67ac149"
 )
+
+# Difficulty adjustment policy
+RETARGET_FACTOR = 4
+MAX_FUTURE_SECONDS = 120
