@@ -86,10 +86,10 @@ def render(chain,path,query,dbpath):
         return 200,page('Mempool',table(['Transaction','Fee','Bytes'],[(txlink(r['txid']),e(money(r['fee'])),e(r['size'])) for r in chain.mempool.entries()]),True)
     if path=='/explorer/rankings':
         mode=get('mode','supervised'); profile=get('profile')
-        if mode not in ('demo','supervised'): raise ValueError('Invalid ranking mode')
+        if mode not in ('demo','supervised','simulation'): raise ValueError('Invalid ranking mode')
         try: profiles,rows=rankings(dbpath,profile,mode)
         except sqlite3.Error: return 503,page('Rankings unavailable','<p>Competition database unavailable.</p>')
         if not profile and profiles: profile=profiles[0]; profiles,rows=rankings(dbpath,profile,mode)
-        body='<p>Engineering efficiency: 256 × attempts / (seconds × LUTs). Supervised results rely on instructor attestation.</p>'+link('/explorer/rankings?mode=supervised','Supervised')+' · '+link('/explorer/rankings?mode=demo','Demo')+f'<h2>{e(mode)} / {e(profile or "No profile")}</h2>'+ ' · '.join(link('/explorer/rankings?'+urlencode(dict(mode=mode,profile=p)),p) for p in profiles)+table(['Rank','Student','Hashes/s','LUTs','Score'],[(e(i),e(name),e(f'{n*1e9/t:,.0f}'),e(a),e(f'{float(score):,.2f}')) for i,(score,name,n,t,a) in enumerate(rows,1)])
+        body='<p>Engineering efficiency: 256 × attempts / (seconds × LUTs). Supervised results rely on instructor attestation.</p>'+link('/explorer/rankings?mode=supervised','Supervised')+' · '+link('/explorer/rankings?mode=demo','Demo')+' · '+link('/explorer/rankings?mode=simulation','Simulation (host time)')+f'<h2>{e(mode)} / {e(profile or "No profile")}</h2>'+ ' · '.join(link('/explorer/rankings?'+urlencode(dict(mode=mode,profile=p)),p) for p in profiles)+table(['Rank','Student','Hashes/s','LUTs','Score'],[(e(i),e(name),e(f'{n*1e9/t:,.0f}'),e(a),e(f'{float(score):,.2f}')) for i,(score,name,n,t,a) in enumerate(rows,1)])
         return 200,page('Engineering rankings',body,True)
     return 404,page('Not found','<p>No matching record.</p>')

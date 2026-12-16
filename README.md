@@ -2,7 +2,7 @@
 
 **Educational blockchain · FPGA mining · Hardware engineering**
 
-Version 1.0.0 | Python + Verilog student project
+Version 1.1.0 | Python + Verilog student project
 
 E-Coin is a centralized educational blockchain inspired by Bitcoin. Students design their own FPGA double SHA-256 miners and connect them to a shared node through a supplied Python host. It is not a production cryptocurrency or a decentralized consensus network.
 
@@ -86,3 +86,7 @@ Local development is unauthenticated. Never expose port 8000 publicly. Follow th
 ## License
 
 No software license has been approved. Do not assume permission to redistribute or reuse the code beyond authorization from its owner.
+
+## Virtual FPGA mining
+
+Students without a board can use the experimental Icarus simulation transport. See [simulation guide](docs/Simulation_Guide.pdf) and [technical instructions](docs/SIMULATION.md). Simulation rankings are separate from physical hardware and emulator results. Icarus execution requires local acceptance testing.

@@ -16,7 +16,7 @@ class Store:
         with self.db: self.db.execute('INSERT INTO students VALUES(?,?,?)',(sid,name.strip(),address))
         return sid
     def record(self,student,profile,job,elapsed_ns,area,evidence,mode):
-        if mode not in ('demo','supervised') or not profile.strip() or not evidence.strip() or type(area) is not int or area<=0 or type(elapsed_ns) is not int or elapsed_ns<=0: raise ValueError('Invalid evidence')
+        if mode not in ('demo','supervised','simulation') or not profile.strip() or not evidence.strip() or type(area) is not int or area<=0 or type(elapsed_ns) is not int or elapsed_ns<=0: raise ValueError('Invalid evidence')
         job.payload()
         with self.db: self.db.execute('INSERT INTO results(id,student,profile,attempts,elapsed_ns,area,evidence,job,mode) VALUES(?,?,?,?,?,?,?,?,?)',(uuid.uuid4().hex,student,profile,job.last-job.first+1,elapsed_ns,area,evidence,job.payload().hex(),mode))
     def rankings(self,profile,mode='supervised'):

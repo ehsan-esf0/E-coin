@@ -1,3 +1,4 @@
+from sdk.simulation import SimulationTransport
 """HTTP-to-UART mining host. Run python -m sdk.host --help."""
 import argparse
 import struct
@@ -15,14 +16,14 @@ class Host:
         self.transport=transport; self.decoder=StreamDecoder(); self.frames=deque(); self.results=deque(); self.last_byte=None
     def receive(self):
         now=time.monotonic()
-        if self.last_byte is not None and now-self.last_byte>=.1: self.decoder.reset()
+        if self.last_byte is not None and now-self.last_byte>=getattr(self.transport,"interbyte_timeout",.1): self.decoder.reset()
         data=self.transport.read()
         if data:
             self.last_byte=time.monotonic(); self.frames.extend(self.decoder.feed(data))
         return self.frames.popleft() if self.frames else None
     def command(self,c,p=b''):
         jid=p[:16] if p else ZERO
-        self.transport.write(encode(c,p)); deadline=time.monotonic()+1
+        self.transport.write(encode(c,p)); deadline=time.monotonic()+getattr(self.transport,"command_timeout",1)
         while time.monotonic()<deadline:
             frame=self.receive()
             if frame is None: continue
@@ -75,10 +76,10 @@ class Host:
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--node',default='http://127.0.0.1:8000'); p.add_argument('--address',required=True); p.add_argument('--blocks',type=int,default=0)
-    g=p.add_mutually_exclusive_group(required=True); g.add_argument('--emulate',action='store_true'); g.add_argument('--port')
+    g=p.add_mutually_exclusive_group(required=True); g.add_argument('--emulate',action='store_true'); g.add_argument('--port'); g.add_argument('--simulate',nargs='+',metavar='HDL')
     a=p.parse_args()
     if not is_valid_address(a.address) or a.blocks<0: p.error('Invalid address or block count')
-    t=EmulatedTransport() if a.emulate else SerialTransport(a.port); h=Host(t)
+    t=EmulatedTransport() if a.emulate else SimulationTransport(a.simulate) if a.simulate else SerialTransport(a.port); h=Host(t)
     try:
         h.reset(); count=0
         while not a.blocks or count<a.blocks:
