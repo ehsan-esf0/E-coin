@@ -41,7 +41,10 @@ class Handler(BaseHTTPRequestHandler):
         chain = self.server.chain
         url = urlparse(self.path)
         if url.path in ('/', '/explorer') or url.path.startswith('/explorer/'):
-            if url.path == '/explorer/style.css':
+            if url.path in ('/explorer/wallet-crypto.js', '/explorer/wallet-ui.js'):
+                body = (Path(__file__).resolve().parents[1] / url.path.lstrip('/')).read_bytes()
+                status, content_type = 200, 'text/javascript; charset=utf-8'
+            elif url.path == '/explorer/style.css':
                 body = (Path(__file__).resolve().parents[1] / 'explorer/style.css').read_bytes()
                 status, content_type = 200, 'text/css; charset=utf-8'
             else:
@@ -55,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length', str(len(body)))
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+            self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(body)
             return
