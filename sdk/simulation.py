@@ -15,7 +15,7 @@ class SimulationTransport:
         try:
             out = Path(self.tmp.name)/'miner.vvp'
             subprocess.run(['iverilog','-g2012','-s','ecoin_bridge','-o',str(out),str(Path(__file__).with_name('bridge.v')), *map(str,sources)],check=True,timeout=60)
-            self.proc = subprocess.Popen(['vvp',str(out)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0)
+            self.proc = subprocess.Popen(['vvp',str(out)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0,start_new_session=True)
         except BaseException:
             self.close(); raise
     def write(self,data):
@@ -23,7 +23,7 @@ class SimulationTransport:
         self.proc.stdin.write((' '.join(f'{b:02x}' for b in data)+'\n').encode())
     def read(self):
         if self.proc.poll() is not None: raise OSError('Simulator exited')
-        if select.select([self.proc.stdout],[],[],.02)[0]:
+        if select.select([self.proc.stdout],[],[],.001)[0]:
             chunk=os.read(self.proc.stdout.fileno(),4096)
             if not chunk: raise OSError('Simulator closed output')
             self.pending.extend(chunk)

@@ -40,13 +40,13 @@ class Handler(BaseHTTPRequestHandler):
         if len(self.path)>4096: return self.respond(414, {"error":"URI too long"})
         chain = self.server.chain
         url = urlparse(self.path)
-        if url.path == '/explorer' or url.path.startswith('/explorer/'):
+        if url.path in ('/', '/explorer') or url.path.startswith('/explorer/'):
             if url.path == '/explorer/style.css':
                 body = (Path(__file__).resolve().parents[1] / 'explorer/style.css').read_bytes()
                 status, content_type = 200, 'text/css; charset=utf-8'
             else:
                 try:
-                    status, html = render(chain, url.path, url.query, self.server.competition_db)
+                    status, html = render(chain, "/explorer" if url.path == "/" else url.path, url.query, self.server.competition_db)
                 except (ValueError, OverflowError):
                     status, html = 400, page('Invalid search', '<p>Check your search input.</p>')
                 body, content_type = html.encode('utf-8'), 'text/html; charset=utf-8'

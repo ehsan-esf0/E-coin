@@ -52,17 +52,17 @@ Open [the explorer](http://127.0.0.1:8000/explorer). For a physical board replac
 
 ## Repository
 
-| Directory | Purpose |
-|---|---|
-| common/ | Shared block, transaction and crypto primitives |
-| node/ | Blockchain, storage and HTTP API |
-| wallet/ | Desktop wallet and signing |
-| miner/ | CPU reference miner |
-| sdk/ | FPGA host, emulator, codec and test vectors |
-| competition/ | Instructor registration and benchmarks |
-| explorer/ | Read-only web interface |
-| deploy/ | Security administration and deployment |
-| tests/ | Automated regression tests |
+| Directory   | Purpose                                                        |
+|-------------|----------------------------------------------------------------|
+| common/     | Shared block, transaction and crypto primitives                |
+| node/       | Blockchain, storage and HTTP API                               |
+| wallet/     | Desktop wallet and signing                                     |
+| miner/      | CPU reference miner                                            |
+| sdk/        | FPGA host, emulator, codec and test vectors                   |
+| competition/| Instructor registration and benchmarks                          |
+| explorer/   | Read-only web interface                                        |
+| deploy/     | Security administration and deployment                          |
+| tests/      | Automated regression tests                                      |
 
 ## Competition
 
@@ -77,3 +77,9 @@ python -m unittest discover -v
 ## Security and operational limits
 
 Local development is unauthenticated. Never expose port 8000 publicly. Follow the deployment PDF for HTTPS, credentials, firewall and backups. Only one node may write the blockchain database. Back up encrypted wallets separately; pending transactions and mining jobs are volatile. Physical FPGA, desktop GUI and production deployment require acceptance testing. No independent security audit has been performed.
+
+No software license has been approved. Do not assume permission to redistribute or reuse the code beyond authorization from its owner.
+
+## Virtual FPGA mining
+
+Students without a board can use the experimental Icarus simulation transport. See [simulation guide](docs/Simulation_Guide.pdf) and [technical instructions](docs/SIMULATION.md). Simulation rankings are separate from physical hardware and emulator results. Icarus execution requires local acceptance testing.

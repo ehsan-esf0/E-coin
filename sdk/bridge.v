@@ -17,7 +17,7 @@ initial begin
   forever begin
     rc=$fscanf(32'h80000000,"%h",b);
     if(rc!=1) $finish;
-    if(b==256) begin #(BIT*200); c=$fgetc(32'h80000000); $display("READY"); $fflush(); end
+    if(b==256) begin #(BIT*2000); c=$fgetc(32'h80000000); $display("READY"); $fflush(); end
     else begin
     uart_rx=0; #(BIT);
     for(i=0;i<8;i=i+1) begin uart_rx=b[i]; #(BIT); end

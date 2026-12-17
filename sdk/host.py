@@ -3,6 +3,7 @@ from sdk.simulation import SimulationTransport
 import argparse
 import struct
 import time
+import sys
 from collections import deque
 from urllib.error import HTTPError
 from miner.network_miner import request
@@ -43,7 +44,10 @@ class Host:
             while time.monotonic()<deadline:
                 now=time.monotonic()
                 if now>=next_poll:
-                    if not current(): return None
+                    if not current():
+                        print("Blockchain changed. Requesting new job.", flush=True)
+                        return None
+                    print(f"Mining... {deadline-now:.1f}s remaining", flush=True)
                     next_poll=now+1
                 frame=self.receive()
                 if frame and frame[0]==C.RESULT: self.results.append(frame[1])
@@ -59,7 +63,13 @@ class Host:
             return None
         finally:
             # RESET is safe even if LOAD or START acknowledgement was lost.
-            self.reset()
+            active_error = sys.exc_info()[0] is not None
+            try:
+                self.reset()
+            except (TimeoutError, OSError, RuntimeError) as e:
+                if not active_error:
+                    raise
+                print(f"Reset warning: {e}", flush=True)
     def mine_once(self,base,address):
         started=time.monotonic(); data=request(base,'/mining/jobs',{'address':address})
         if data['reward_address']!=address: raise ValueError('Reward address mismatch')
@@ -85,8 +95,13 @@ def main():
         while not a.blocks or count<a.blocks:
             ok=h.mine_once(a.node,a.address); count+=int(ok)
             if not ok: time.sleep(.2)
-    except KeyboardInterrupt: pass
+    except KeyboardInterrupt:
+        print("\nMining stopped by user.", flush=True)
     finally:
-        try: h.reset()
-        finally: t.close()
+        try:
+            h.reset()
+        except (TimeoutError, OSError, RuntimeError) as e:
+            print(f"Shutdown warning: {e}", flush=True)
+        finally:
+            t.close()
 if __name__=='__main__': main()
