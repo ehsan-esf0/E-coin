@@ -83,3 +83,6 @@ No software license has been approved. Do not assume permission to redistribute 
 ## Virtual FPGA mining
 
 Students without a board can use the experimental Icarus simulation transport. See [simulation guide](docs/Simulation_Guide.pdf) and [technical instructions](docs/SIMULATION.md). Simulation rankings are separate from physical hardware and emulator results. Icarus execution requires local acceptance testing.
+
+### Professional portal update
+Responsive sidebar, active navigation, unified search, refreshed wallet and explorer styling, and actual recent block intervals on the dashboard. No consensus or API changes. Start with `python3 -m node.server --db ecoin.db`. Restore your existing database from your own backup after stopping the old node. Browser wallet storage is origin-specific; keep the same hostname and port and export encrypted backups before migration. This package excludes the uploaded runtime database. Browser wallet remains experimental and single-wallet; PEM import is not added by this visual update.
