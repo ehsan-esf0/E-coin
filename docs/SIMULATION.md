@@ -1,7 +1,0 @@
-# Virtual FPGA mining
-
-Install `iverilog` (including `vvp`) and the SDK dependencies. Linux is the supported host design. Implement `ecoin_miner_top` with ports `clk`, `rst`, `uart_rx`, `uart_tx`. The supplied testbench drives a 10 MHz clock, active-high reset and 87 clocks per UART bit (approximately 115200 baud), 8N1. Configure your UART accordingly. No mining RTL is supplied.
-
-Verify locally: `python3 -m sdk.verify --simulate my_miner.v sha256.v uart.v` (list your actual source files). Mine: `python3 -m sdk.host --simulate my_miner.v sha256.v uart.v --address YOUR_ADDRESS --node https://YOUR_SERVER`. Set ECOIN_MINER_TOKEN for secured servers. The existing job deadline and extended 15-second simulation command timeout apply; slow simulations may fail. Only run trusted HDL locally as an unprivileged user; the simulator is not sandboxed.
-
-Instructor: `python3 -m competition bench STUDENT_ID sim-v1 --simulate my_miner.v sha256.v uart.v --count 10 --area 1000 --report synthesis.txt`. Replace the area with instructor-reviewed LUT estimate from a common synthesis flow. Rank with `python3 -m competition rank sim-v1 --simulation`. Simulation score uses host elapsed time, not hardware clock cycles. Compare only identical host/tool/synthesis profiles; reported attempts and area are not independent proof of work. The simulation bridge has not been executed with Icarus in the release environment because the executable was unavailable. Physical and demo modes remain unchanged.
