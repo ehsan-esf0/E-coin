@@ -45,11 +45,6 @@ Open [the explorer](http://127.0.0.1:8000/explorer). For a physical board replac
 - Live explorer and separate supervised hardware efficiency rankings.
 - Wallet-bound miner tokens, rate limits, backup utility and deployment templates.
 
-## Documentation
-
-- [System overview](docs/E-Coin_Overview.pdf)
-- [Hardware implementation guide](docs/Guide.pdf)
-
 ## Repository
 
 | Directory   | Purpose                                                        |
