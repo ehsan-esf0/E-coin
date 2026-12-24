@@ -1,3 +1,4 @@
+from sdk.post_synthesis import PostSynthesisTransport
 from sdk.simulation import SimulationTransport
 """HTTP-to-UART mining host. Run python -m sdk.host --help."""
 import argparse
@@ -86,10 +87,10 @@ class Host:
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--node',default='http://127.0.0.1:8000'); p.add_argument('--address',required=True); p.add_argument('--blocks',type=int,default=0)
-    g=p.add_mutually_exclusive_group(required=True); g.add_argument('--emulate',action='store_true'); g.add_argument('--port'); g.add_argument('--simulate',nargs='+',metavar='HDL')
+    g=p.add_mutually_exclusive_group(required=True); g.add_argument('--emulate',action='store_true'); g.add_argument('--port'); g.add_argument('--simulate',nargs='+',metavar='HDL'); g.add_argument('--post-synthesis',metavar='NETLIST'); p.add_argument('--sim-timeout',type=float,default=120)
     a=p.parse_args()
     if not is_valid_address(a.address) or a.blocks<0: p.error('Invalid address or block count')
-    t=EmulatedTransport() if a.emulate else SimulationTransport(a.simulate) if a.simulate else SerialTransport(a.port); h=Host(t)
+    t=EmulatedTransport() if a.emulate else SimulationTransport(a.simulate) if a.simulate else PostSynthesisTransport(a.post_synthesis,a.sim_timeout) if a.post_synthesis else SerialTransport(a.port); h=Host(t)
     try:
         h.reset(); count=0
         while not a.blocks or count<a.blocks:
