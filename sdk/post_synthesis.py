@@ -6,10 +6,11 @@ import tempfile
 import time
 from collections import deque
 from pathlib import Path
+from .clock import bridge_source
 
 
 class PostSynthesisTransport:
-    def __init__(self, netlist, timeout=120):
+    def __init__(self, netlist, timeout=120, clock_mhz=10):
         self.command_timeout = self.interbyte_timeout = timeout
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
@@ -20,6 +21,7 @@ class PostSynthesisTransport:
         self.queue = deque()
         self.busy = False
         self.started = 0
+        self.seq = 0
         try:
             for name in ('xvlog', 'xelab', 'xsim'):
                 if not shutil.which(name):
@@ -28,7 +30,8 @@ class PostSynthesisTransport:
             netlist = Path(netlist).resolve(strict=True)
             glbl = Path(os.environ['XILINX_VIVADO']) / 'data/verilog/src/glbl.v'
             self.log = open(self.root / 'sim.log', 'w+b')
-            self._run(['xvlog', str(netlist), str(sdk / 'bridge_xsim.v'), str(glbl)])
+            bridge = bridge_source(sdk / 'bridge_xsim.v', self.root / 'bridge.v', clock_mhz)
+            self._run(['xvlog', str(netlist), str(bridge), str(glbl)])
             self._run(['xelab', 'ecoin_bridge', 'glbl', '-L', 'unisims_ver', '-L', 'unimacro_ver', '-L', 'secureip', '-s', 'miner_sim'])
             self.proc = subprocess.Popen(['xsim', 'miner_sim', '-tclbatch', str(sdk / 'xsim_bridge.tcl')], cwd=self.root, stdout=self.log, stderr=subprocess.STDOUT)
             deadline = time.monotonic() + timeout
@@ -56,7 +59,8 @@ class PostSynthesisTransport:
     def _submit(self, data):
         (self.root / 'done.txt').unlink(missing_ok=True)
         temp = self.root / 'request.tmp'
-        temp.write_text(' '.join(f'{b:02x}' for b in data) + '\n')
+        self.seq += 1
+        temp.write_text(str(self.seq) + '\n' + ' '.join(f'{b:02x}' for b in data) + '\n')
         temp.replace(self.root / 'request.txt')
         self.busy = True
         self.started = time.monotonic()
@@ -71,6 +75,8 @@ class PostSynthesisTransport:
     def read(self):
         self._check()
         if self.busy and (self.root / 'done.txt').exists():
+            if (self.root / 'done.txt').read_text().strip() != str(self.seq):
+                raise RuntimeError('XSim acknowledgement sequence mismatch')
             self.busy = False
         elif self.busy and time.monotonic() - self.started > self.command_timeout:
             raise TimeoutError(f'XSim slot timed out: {self._tail()}')

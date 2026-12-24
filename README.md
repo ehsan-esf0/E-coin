@@ -81,3 +81,7 @@ Students without a board can use the experimental Icarus simulation transport. S
 
 ### Professional portal update
 Responsive sidebar, active navigation, unified search, refreshed wallet and explorer styling, and actual recent block intervals on the dashboard. No consensus or API changes. Start with `python3 -m node.server --db ecoin.db`. Restore your existing database from your own backup after stopping the old node. Browser wallet storage is origin-specific; keep the same hostname and port and export encrypted backups before migration. This package excludes the uploaded runtime database. Browser wallet remains experimental and single-wallet; PEM import is not added by this visual update.
+
+## Student hardware protocol and simulation
+
+See [hardware protocol](docs/PROTOCOL.md), [hardware guide](docs/HARDWARE.md) and [simulation](docs/SIMULATION.md). Both simulation modes accept `--clock-mhz` (default 10); match the RTL UART divider and synthesis constraint. Node administrators can set `--job-ttl` (default 3600 seconds). XSim functional netlist execution is pending acceptance testing.

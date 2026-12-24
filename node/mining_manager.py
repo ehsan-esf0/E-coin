@@ -7,7 +7,8 @@ from common.config import MAX_NONCE
 from common.difficulty import bits_to_target
 
 class MiningManager:
-    def __init__(self, chain, ttl=120, capacity=128):
+    def __init__(self, chain, ttl=3600, capacity=128):
+        if not 1 <= ttl <= 86400: raise ValueError("Job TTL must be 1..86400 seconds")
         self.chain = chain
         self.ttl = ttl
         self.capacity = capacity

@@ -162,14 +162,14 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(201, {'txid': txid, 'status': 'pending'})
 
 
-def make_server(chain, host='127.0.0.1', port=8000, competition_db='competition.db', credentials=None):
+def make_server(chain, host='127.0.0.1', port=8000, competition_db='competition.db', credentials=None, job_ttl=3600):
     security = Security(credentials) if credentials else None
     if security and host != "127.0.0.1": raise ValueError("Secure node must bind to loopback")
     server = HTTPServer((host, port), Handler)
     server.security = security
     server.competition_db = competition_db
     server.chain = chain
-    server.mining = MiningManager(chain)
+    server.mining = MiningManager(chain, ttl=job_ttl)
     return server
 
 
@@ -180,9 +180,10 @@ def main():
     parser.add_argument('--port', type=int, default=8000)
     parser.add_argument('--competition-db', default='competition.db')
     parser.add_argument("--credentials")
+    parser.add_argument("--job-ttl", type=int, default=3600)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    with make_server(Blockchain(args.db), args.host, args.port, args.competition_db, args.credentials) as server:
+    with make_server(Blockchain(args.db), args.host, args.port, args.competition_db, args.credentials, args.job_ttl) as server:
         print(f'E-Coin node listening on {args.host}:{args.port}', flush=True)
         try:
             server.serve_forever()
